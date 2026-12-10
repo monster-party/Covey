@@ -1,6 +1,7 @@
 name: Covey release
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - "*.*.*"
