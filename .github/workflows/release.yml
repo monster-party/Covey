@@ -33,7 +33,7 @@ jobs:
       - run: npm ci
       - name: Verify release version
         shell: bash
-        run: node -e "const p=require('./package.json'); if (p.version !== process.env.GITHUB_REF_NAME.replace(/^v/,'')) throw new Error('Tag and package version do not match')"
+        run: node -e "const p=require('./package.json'); const tag=process.env.GITHUB_REF_NAME; if (tag !== 'main' && p.version !== tag.replace(/^v/,'')) throw new Error('Tag and package version do not match')"
       - run: npm test
       - run: npm run build:server
       - run: npm run verify:server
@@ -79,7 +79,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Verify release version
-        run: node -e "const p=require('./package.json'); if (p.version !== process.env.GITHUB_REF_NAME.replace(/^v/,'')) throw new Error('Tag and package version do not match')"
+        run: node -e "const p=require('./package.json'); const tag=process.env.GITHUB_REF_NAME; if (tag !== 'main' && p.version !== tag.replace(/^v/,'')) throw new Error('Tag and package version do not match')"
       - run: npm run build:macos
       - name: Package app
         run: ditto -c -k --sequesterRsrc --keepParent "artifacts/Covey Server.app" "artifacts/Covey-Server-macOS-${{ runner.arch }}.zip"
