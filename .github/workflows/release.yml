@@ -19,7 +19,7 @@ jobs:
           - name: Linux x64
             os: ubuntu-latest
           - name: macOS
-            os: macos-14
+            os: macos-15
           - name: Windows x64
             os: windows-latest
     runs-on: ${{ matrix.os }}
@@ -69,7 +69,7 @@ jobs:
 
   macos-app:
     name: macOS app
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

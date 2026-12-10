@@ -31,7 +31,7 @@ test('persists local tasks and returns incremental changes', () => {
     assert.equal(created.title, 'Take recycling out');
     assert.equal(created.status, 'open');
     assert.equal(created.revision, 1);
-    assert.equal(fs.statSync(filePath).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.equal(fs.statSync(filePath).mode & 0o777, 0o600);
 
     const changed = tasks.update(created.id, {
       revision: created.revision,

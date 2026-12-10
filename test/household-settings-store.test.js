@@ -17,7 +17,7 @@ test('persists a normalized household weather location', () => {
     assert.deepEqual(loadHouseholdSettings(filePath), {
       weatherLocation: 'Dundas, Ontario, Canada',
     });
-    assert.equal(fs.statSync(filePath).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.equal(fs.statSync(filePath).mode & 0o777, 0o600);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
