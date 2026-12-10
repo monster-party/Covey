@@ -42,7 +42,7 @@ test("adds a newly created authoritative task to the local collection", () => {
     assert.deepEqual(mergeTaskResponse([existing], created), [existing, created]);
 });
 
-test("keeps Today quiet at zero tasks and caps overdue/today summaries at three", () => {
+test("keeps Today quiet at zero tasks and surfaces every open task type by urgency", () => {
     assert.deepEqual(selectGlanceTasks([], "2026-10-12"), []);
     assert.deepEqual(
         selectGlanceTasks([task("one", { dueDate: "2026-10-12" })], "2026-10-12").map(({ id }) => id),
@@ -56,6 +56,14 @@ test("keeps Today quiet at zero tasks and caps overdue/today summaries at three"
         task("today-b", { dueDate: "2026-10-12", dueTime: "10:00" }),
     ];
     assert.deepEqual(selectGlanceTasks(many, "2026-10-12").map(({ id }) => id), ["late", "today-a", "today-b"]);
+    assert.deepEqual(
+        selectGlanceTasks([
+            task("future", { dueDate: "2026-10-13" }),
+            task("anytime"),
+            task("done", { status: "completed" }),
+        ], "2026-10-12").map(({ id }) => id),
+        ["anytime", "future"],
+    );
 });
 
 test("task UI includes rollback, conflict adoption, completion, and empty states", () => {
@@ -68,15 +76,23 @@ test("task UI includes rollback, conflict adoption, completion, and empty states
     assert.match(app, /ambient-task-module/);
 });
 
-test("task UI creates tasks from its contextual companion action", () => {
+test("task UI creates and edits tasks from the shared composer", () => {
     const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-    assert.match(app, /fetch\("\/api\/tasks", \{[\s\S]*?method: "POST"/);
+    assert.match(app, /editing[\s\S]*?`\/api\/tasks\/\$\{encodeURIComponent\(editing\.id\)\}`[\s\S]*?: "\/api\/tasks"/);
     assert.match(app, /householdTasks = mergeTaskResponse\(householdTasks, result\.task\)/);
-    assert.match(app, /task-composer-form["']\)\.onsubmit = createTask/);
+    assert.match(app, /task-composer-form["']\)\.onsubmit = saveTask/);
     assert.match(app, /assigneeIds: \[\.\.\.taskAssigneeIds\]/);
     assert.match(app, /function renderTaskAssigneeOptions\(\)/);
     assert.match(app, /activePage === "tasks"\) setTaskComposerOpen\(true, \$\("addbtn"\)\)/);
-    assert.doesNotMatch(app, /taskBeingEdited|removeTask|method: "DELETE"/);
+    assert.match(app, /taskBeingEdited = task/);
+    assert.match(app, /method: editing \? "PUT" : "POST"/);
+    assert.match(app, /revision: editing\.revision/);
+    assert.match(app, /response\.status === 409[\s\S]*?taskBeingEdited = result\.current/);
+    assert.match(app, /aria-label`, `Edit \$\{task\.title\}`|`Edit \$\{task\.title\}`/);
+    assert.match(app, /ic\("pencil", 18\)/);
+    assert.match(app, /task-add-time["']\)\.onclick/);
+    assert.match(app, /task-add-date["']\)\.onclick/);
+    assert.match(app, /function setTaskScheduleFields/);
     assert.match(app, /task-complete\.mp3/);
     assert.match(app, /classList\.add\("is-completing"\)/);
     assert.match(app, /playTaskCompleteSound\(\)/);

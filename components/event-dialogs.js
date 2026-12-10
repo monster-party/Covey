@@ -144,14 +144,18 @@ export function mountEventDialogs(root) {
                         <input id="task-title" maxlength="120" autocomplete="off" placeholder="What needs to be done?" required />
                     </label>
                     <div class="task-composer-schedule">
-                        <label>
-                            <span>Due date</span>
-                            <input id="task-due-date" type="date" />
-                        </label>
-                        <label>
-                            <span>Time</span>
-                            <input id="task-due-time" type="time" disabled />
-                        </label>
+                        <div class="task-schedule-actions" aria-label="Optional task schedule">
+                            <button id="task-add-time" type="button" class="task-schedule-add"><i data-i="clock" data-s="15"></i><span>Add time</span></button>
+                            <button id="task-add-date" type="button" class="task-schedule-add"><i data-i="calendar" data-s="15"></i><span>Add date</span></button>
+                        </div>
+                        <div id="task-due-date-field" class="task-schedule-field" hidden>
+                            <label><span>Due date</span><input id="task-due-date" type="date" /></label>
+                            <button id="task-clear-date" type="button" class="task-schedule-clear" aria-label="Remove due date"><i data-i="x" data-s="16"></i></button>
+                        </div>
+                        <div id="task-due-time-field" class="task-schedule-field" hidden>
+                            <label><span>Time</span><input id="task-due-time" type="time" /></label>
+                            <button id="task-clear-time" type="button" class="task-schedule-clear" aria-label="Remove due time"><i data-i="x" data-s="16"></i></button>
+                        </div>
                     </div>
                     <label>
                         <span>Notes <small>Optional</small></span>

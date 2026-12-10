@@ -111,6 +111,7 @@
                 x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
                 plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
                 bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+                clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
                 calendar:
                     '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/>',
                 "calendar-days":
@@ -429,7 +430,8 @@
                 tasksRequest = null,
                 taskComposerOpen = false,
                 taskAssigneeIds = new Set(),
-                taskComposerReturnFocus = null;
+                taskComposerReturnFocus = null,
+                taskBeingEdited = null;
             let screenWakeLock = null,
                 wakeLockMessage = "";
             cur.setDate(1);
@@ -730,9 +732,12 @@
                     .finally(() => { tasksRequest = null; });
                 return tasksRequest;
             }
-            function setTaskComposerOpen(open, returnFocus = null) {
+            function setTaskComposerOpen(open, returnFocus = null, task = null) {
                 taskComposerOpen = open;
-                if (open) taskComposerReturnFocus = returnFocus || document.activeElement;
+                if (open) {
+                    taskComposerReturnFocus = returnFocus || document.activeElement;
+                    taskBeingEdited = task;
+                }
                 const composer = $("task-composer");
                 composer.classList.toggle("hidden", !open);
                 composer.classList.toggle("flex", open);
@@ -740,17 +745,28 @@
                     setOpen || sheet || !!detailEvent || taskComposerOpen;
                 if (open) {
                     $("task-composer-form").reset();
-                    taskAssigneeIds = new Set();
+                    taskAssigneeIds = new Set(task?.assigneeIds || []);
                     renderTaskAssigneeOptions();
-                    $("task-due-date").min = taskDateKey();
-                    $("task-due-time").disabled = true;
-                    $("task-composer-title").textContent = "Add a task";
-                    $("task-create").textContent = "Add task";
+                    const today = taskDateKey();
+                    $("task-due-date").min = task?.dueDate && task.dueDate < today
+                        ? task.dueDate
+                        : today;
+                    $("task-title").value = task?.title || "";
+                    $("task-due-date").value = task?.dueDate || "";
+                    $("task-due-time").value = task?.dueTime || "";
+                    setTaskScheduleFields({
+                        date: !!task?.dueDate,
+                        time: !!task?.dueTime,
+                    });
+                    $("task-notes").value = task?.notes || "";
+                    $("task-composer-title").textContent = task ? "Edit task" : "Add a task";
+                    $("task-create").textContent = task ? "Save changes" : "Add task";
                     $("task-create-status").textContent = "";
                     requestAnimationFrame(() => $("task-title").focus());
                 } else {
                     const target = taskComposerReturnFocus;
                     taskComposerReturnFocus = null;
+                    taskBeingEdited = null;
                     requestAnimationFrame(() => {
                         if (target?.isConnected) target.focus();
                         else $("addbtn")?.focus();
@@ -789,33 +805,61 @@
                     options.append(button);
                 });
             }
-            async function createTask(event) {
+            function setTaskScheduleFields({ date = false, time = false } = {}) {
+                if (time) date = true;
+                $("task-due-date-field").hidden = !date;
+                $("task-due-time-field").hidden = !time;
+                $("task-add-date").hidden = date;
+                $("task-add-time").hidden = time;
+            }
+            async function saveTask(event) {
                 event.preventDefault();
                 const button = $("task-create");
                 if (button.disabled) return;
+                const editing = taskBeingEdited;
                 const payload = {
                     title: $("task-title").value.trim(),
                     dueDate: $("task-due-date").value || null,
                     dueTime: $("task-due-time").value || null,
                     notes: $("task-notes").value.trim(),
                     assigneeIds: [...taskAssigneeIds],
+                    ...(editing ? { revision: editing.revision } : {}),
                 };
                 if (!payload.title) return $("task-title").focus();
                 button.disabled = true;
                 button.setAttribute("aria-busy", "true");
-                $("task-create-status").textContent = "Adding task…";
+                $("task-create-status").textContent = editing
+                    ? "Saving changes…"
+                    : "Adding task…";
                 try {
-                    const response = await fetch("/api/tasks", {
-                        method: "POST",
+                    const response = await fetch(
+                        editing
+                            ? `/api/tasks/${encodeURIComponent(editing.id)}`
+                            : "/api/tasks",
+                        {
+                        method: editing ? "PUT" : "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(payload),
-                    });
+                        },
+                    );
                     const result = await response.json().catch(() => ({}));
+                    if (response.status === 409 && result.current) {
+                        householdTasks = mergeTaskResponse(householdTasks, result.current);
+                        taskBeingEdited = result.current;
+                        renderTaskSurfaces();
+                        throw new Error(
+                            "This task changed on another device. Review your edits and save again.",
+                        );
+                    }
                     if (!response.ok)
-                        throw new Error(result.error || "Could not add task.");
+                        throw new Error(
+                            result.error || (editing
+                                ? "Could not update task."
+                                : "Could not add task."),
+                        );
                     householdTasks = mergeTaskResponse(householdTasks, result.task);
                     tasksStatus = "ready";
-                    tasksMessage = `${result.task.title} added.`;
+                    tasksMessage = `${result.task.title} ${editing ? "updated" : "added"}.`;
                     renderTaskSurfaces();
                     setTaskComposerOpen(false);
                 } catch (error) {
@@ -887,6 +931,12 @@
                 row.append(check, copy);
                 const pile = taskFacePile(task);
                 if (pile) row.append(pile);
+                const edit = el("button", "task-edit");
+                edit.type = "button";
+                edit.setAttribute("aria-label", `Edit ${task.title}`);
+                edit.innerHTML = ic("pencil", 18);
+                edit.onclick = () => setTaskComposerOpen(true, edit, task);
+                row.append(edit);
                 return row;
             }
             function renderTasksPage() {
@@ -1982,12 +2032,13 @@
                 const dayStack = el("div", "ambient-day-stack");
                 dayStack.append(rail);
                 const relevantTasks = selectGlanceTasks(householdTasks);
+                const openTaskCount = householdTasks.filter((task) => task.status !== "completed").length;
                 if (relevantTasks.length) {
                     const taskModule = el("button", "ambient-task-module");
                     taskModule.type = "button";
-                    taskModule.setAttribute("aria-label", `Open Tasks, ${relevantTasks.length} needing attention`);
+                    taskModule.setAttribute("aria-label", `Open Tasks, ${openTaskCount} remaining`);
                     const taskHeading = el("span", "ambient-task-heading");
-                    taskHeading.append(el("strong", "", "Tasks"), el("small", "", String(relevantTasks.length)));
+                    taskHeading.append(el("strong", "", "Tasks"), el("small", "", String(openTaskCount)));
                     taskModule.append(taskHeading);
                     relevantTasks.forEach((task) => {
                         const item = el("span", "ambient-task-item");
@@ -3977,17 +4028,36 @@
             $("event-detail").onclick = (e) => {
                 if (e.target === $("event-detail")) closeEventDetails();
             };
-            $("task-composer-form").onsubmit = createTask;
+            $("task-composer-form").onsubmit = saveTask;
             $("task-composer-close").onclick = () =>
                 setTaskComposerOpen(false);
             $("task-composer").onclick = (event) => {
                 if (event.target === $("task-composer"))
                     setTaskComposerOpen(false);
             };
-            $("task-due-date").onchange = (event) => {
-                const time = $("task-due-time");
-                time.disabled = !event.target.value;
-                if (time.disabled) time.value = "";
+            $("task-add-date").onclick = () => {
+                setTaskScheduleFields({
+                    date: true,
+                    time: !$("task-due-time-field").hidden,
+                });
+                $("task-due-date").focus();
+            };
+            $("task-add-time").onclick = () => {
+                if (!$("task-due-date").value)
+                    $("task-due-date").value = taskDateKey();
+                setTaskScheduleFields({ date: true, time: true });
+                $("task-due-time").focus();
+            };
+            $("task-clear-time").onclick = () => {
+                $("task-due-time").value = "";
+                setTaskScheduleFields({ date: true, time: false });
+                $("task-add-time").focus();
+            };
+            $("task-clear-date").onclick = () => {
+                $("task-due-date").value = "";
+                $("task-due-time").value = "";
+                setTaskScheduleFields();
+                $("task-add-date").focus();
             };
             document.addEventListener("keydown", (e) => {
                 if (e.key !== "Escape") return;

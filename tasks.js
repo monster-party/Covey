@@ -37,5 +37,10 @@ export function mergeTaskResponse(tasks, task) {
 
 export function selectGlanceTasks(tasks, today = taskDateKey(), limit = 3) {
     const groups = groupTasks(tasks, today);
-    return [...groups.overdue, ...groups.today].slice(0, limit);
+    return [
+        ...groups.overdue,
+        ...groups.today,
+        ...groups.anytime,
+        ...groups.upcoming,
+    ].slice(0, limit);
 }

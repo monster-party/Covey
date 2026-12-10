@@ -89,6 +89,8 @@ html, body {
 .task-copy h3 { overflow:hidden; margin:0; font-size:1.05rem; font-weight:500; line-height:1.25; text-overflow:ellipsis; white-space:nowrap; }
 .task-copy p { overflow:hidden; margin:.28rem 0 0; color:var(--ambient-quiet); font-size:.82rem; text-overflow:ellipsis; white-space:nowrap; }
 .task-face-pile { display:flex; flex:0 0 auto; align-items:center; justify-content:flex-end; padding-left:.5rem; }
+.task-edit { display:grid; width:44px; height:44px; flex:0 0 44px; place-items:center; border:0; border-radius:50%; background:transparent; color:var(--ambient-quiet); }
+.task-edit:hover,.task-edit:focus-visible { background:color-mix(in srgb,var(--ambient-accent) 12%,transparent); color:var(--ambient-accent); outline:none; }
 .task-avatar { margin-left:-.55rem; border:3px solid var(--ambient-surface-strong); box-shadow:0 2px 7px color-mix(in srgb,var(--ambient-shadow) 55%,transparent); }
 .task-avatar:first-child { margin-left:0; }
 .task-avatar-more { display:grid; width:34px; height:34px; place-items:center; border-radius:50%; background:var(--ambient-surface-strong); color:var(--ambient-ink); font-size:.7rem; }
@@ -1635,7 +1637,7 @@ body.chrome-idle-settled #topbar {
 .ambient-weather-state p { margin:.8rem 0 1.6rem; color:var(--ambient-quiet); font-size:1.05rem; }
 .covey-glance-page .ambient-page { height:100%; padding-bottom:calc(env(safe-area-inset-bottom,0px) + 5rem); background:transparent; }
 .covey-glance-page .ambient-drift,.covey-glance-page .ambient-grain { display:none; }
-.task-composer-form { display:grid; gap:1rem; min-height:0; overflow-y:auto; }
+.task-composer-form { display:grid; gap:1rem; min-height:0; margin:-.2rem; padding:.2rem; overflow-y:auto; }
 .task-composer-form label { display:grid; gap:.4rem; color:var(--mute); font-size:.78rem; }
 .task-composer-form label>span { font-weight:500; }
 .task-composer-form label small { margin-left:.25rem; font-size:inherit; font-weight:400; }
@@ -1643,7 +1645,16 @@ body.chrome-idle-settled #topbar {
 .task-composer-form textarea { min-height:5.5rem; resize:vertical; }
 .task-composer-form input:focus,.task-composer-form textarea:focus { border-color:var(--accent); outline:2px solid color-mix(in srgb,var(--accent) 32%,transparent); outline-offset:1px; }
 .task-composer-form input:disabled { opacity:.5; }
-.task-composer-schedule { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; }
+.task-composer-schedule { display:grid; gap:.75rem; }
+.task-schedule-actions { display:flex; flex-wrap:wrap; gap:.6rem; }
+.task-schedule-add { display:inline-flex; min-height:44px; align-items:center; gap:.45rem; border:1px solid var(--line); border-radius:999px; padding:0 1rem; background:var(--control-surface); color:var(--ink); font:inherit; font-weight:500; }
+.task-schedule-add:hover,.task-schedule-add:focus-visible { border-color:var(--accent); color:var(--accent); outline:none; }
+.task-schedule-field { position:relative; min-width:0; }
+.task-schedule-field[hidden] { display:none; }
+.task-schedule-field label { margin:0; }
+.task-schedule-clear { position:absolute; right:.25rem; bottom:.15rem; display:grid; width:42px; height:42px; place-items:center; border:0; border-radius:50%; background:transparent; color:var(--mute); }
+.task-schedule-clear:hover,.task-schedule-clear:focus-visible { background:color-mix(in srgb,var(--accent) 10%,transparent); color:var(--accent); outline:none; }
+.task-schedule-field input { padding-right:3rem; }
 .task-assignee-fieldset { min-width:0; border:0; padding:0; }
 .task-assignee-fieldset legend { margin-bottom:.4rem; color:var(--mute); font-size:.78rem; font-weight:500; }
 .task-assignee-fieldset legend small { margin-left:.25rem; font-size:inherit; font-weight:400; }

@@ -252,3 +252,15 @@ test("stores one validated weather location for every household display", () => 
     assert.match(server, /app\.put\('\/api\/config\/weather'/);
     assert.match(server, /weatherLocation:\s*householdSettings\.weatherLocation/);
 });
+
+test("keeps optional task scheduling behind explicit actions", () => {
+    const dialogs = read("components/event-dialogs.js");
+    const styles = read("style.css");
+
+    assert.match(dialogs, /id="task-add-time"[^>]*>[\s\S]*?data-i="clock"[\s\S]*?Add time/);
+    assert.match(dialogs, /id="task-add-date"[^>]*>[\s\S]*?data-i="calendar"[\s\S]*?Add date/);
+    assert.match(dialogs, /id="task-due-date-field"[^>]*hidden/);
+    assert.match(dialogs, /id="task-due-time-field"[^>]*hidden/);
+    assert.match(styles, /\.task-schedule-add[^}]*min-height:44px/);
+    assert.match(styles, /\.task-composer-form[^}]*margin:-\.2rem[^}]*padding:\.2rem[^}]*overflow-y:auto/);
+});
