@@ -323,12 +323,7 @@
                 todayWeatherEnabled = true,
                 todayWeatherLocation = "",
                 todayTemperatureUnit = "F",
-                customTheme = {
-                    name: "My theme",
-                    lightPrimary: "#4f5bd5",
-                    darkPrimary: "#8a94f0",
-                },
-                customThemeConfigured = false;
+                customThemes = [];
             let people = [];
             const hide = { event: false, reminder: false, dinner: false };
             try {
@@ -369,19 +364,42 @@
                     todayWeatherLocation = st.todayWeatherLocation.slice(0, 100);
                 if (["F", "C"].includes(st.todayTemperatureUnit))
                     todayTemperatureUnit = st.todayTemperatureUnit;
-                if (
+                if (Array.isArray(st.customThemes))
+                    customThemes = st.customThemes
+                        .filter((theme) =>
+                            theme &&
+                            /^[a-z0-9-]{1,40}$/i.test(theme.id) &&
+                            /^#[0-9a-f]{6}$/i.test(theme.lightPrimary) &&
+                            /^#[0-9a-f]{6}$/i.test(theme.darkPrimary),
+                        )
+                        .slice(0, 24)
+                        .map((theme) => ({
+                            id: theme.id,
+                            name: typeof theme.name === "string" && theme.name.trim()
+                                ? theme.name.trim().slice(0, 30)
+                                : "Custom theme",
+                            lightPrimary: theme.lightPrimary.toLowerCase(),
+                            darkPrimary: theme.darkPrimary.toLowerCase(),
+                        }));
+                else if (
                     st.customTheme &&
                     /^#[0-9a-f]{6}$/i.test(st.customTheme.lightPrimary) &&
                     /^#[0-9a-f]{6}$/i.test(st.customTheme.darkPrimary)
                 ) {
-                    customTheme = {
+                    customThemes = [{
+                        id: "legacy",
                         name: typeof st.customTheme.name === "string" && st.customTheme.name.trim()
                             ? st.customTheme.name.trim().slice(0, 30)
-                            : "My theme",
+                            : "Custom theme",
                         lightPrimary: st.customTheme.lightPrimary.toLowerCase(),
                         darkPrimary: st.customTheme.darkPrimary.toLowerCase(),
-                    };
-                    customThemeConfigured = true;
+                    }];
+                    if (pal === "custom") pal = "custom:legacy";
+                    GT.T["custom:legacy"] = GT.createCustomTheme(
+                        customThemes[0].lightPrimary,
+                        customThemes[0].darkPrimary,
+                        customThemes[0].name,
+                    );
                 }
             } catch (e) {}
             try {
@@ -447,8 +465,12 @@
                 settingsReturnFocus = null,
                 customThemeOpen = false,
                 customThemeDraft = null,
+                customThemeEditingId = null,
+                customThemeManagerOpen = false,
                 customThemeReturnFocus = null,
-                serverRuntimeIdentity = "";
+                serverRuntimeIdentity = "",
+                serverReleaseStatus = null,
+                serverReleaseLoading = false;
             let householdTasks = [],
                 tasksStatus = "idle",
                 tasksMessage = "",
@@ -495,7 +517,7 @@
                             todayWeatherEnabled,
                             ...(demo ? { todayWeatherLocation } : {}),
                             todayTemperatureUnit,
-                            ...(customThemeConfigured ? { customTheme } : {}),
+                            customThemes,
                         }),
                     );
                 } catch (e) {}
@@ -1237,7 +1259,9 @@
             }
             function paint() {
                 GT.apply(pal, eff());
-                document.body.dataset.ambientTheme = pal;
+                document.body.dataset.ambientTheme = pal.startsWith("custom:")
+                    ? "custom"
+                    : pal;
                 document.body.dataset.ambientMode = eff();
                 document.body.dataset.occasionTheme =
                     pal === "christmas" ? "christmas" : "none";
@@ -1893,7 +1917,9 @@
                 const layerState = ambientLayerState(todayWeatherPanelOpen);
                 $("surface-controls").hidden = todayWeatherPanelOpen;
                 page.dataset.ambientView = layerState.view;
-                page.dataset.ambientTheme = pal;
+                page.dataset.ambientTheme = pal.startsWith("custom:")
+                    ? "custom"
+                    : pal;
                 page.dataset.ambientMode = eff();
                 page.dataset.condition = todayWeather
                     ? weatherConditionTone(todayWeather.code, todayWeather.isDay)
@@ -3143,6 +3169,8 @@
                         if (k !== "calendars") calendarFormOpen = false;
                         setTab = k;
                         render();
+                        if (k === "server" && !serverReleaseStatus)
+                            loadServerRelease();
                     };
                     tb.append(b);
                     $("tab-" + k).hidden = false;
@@ -3169,6 +3197,86 @@
                     message.textContent = "";
                 } catch (error) {
                     message.textContent = "The current server address could not be read.";
+                }
+                renderServerRelease();
+            }
+            function renderServerRelease() {
+                const title = $("server-release-title"),
+                    version = $("server-release-version"),
+                    details = $("server-release-details"),
+                    notes = $("server-release-notes"),
+                    status = $("server-release-status"),
+                    apply = $("server-release-apply"),
+                    view = $("server-release-view"),
+                    check = $("server-release-check");
+                if (!title) return;
+                check.disabled = serverReleaseLoading;
+                if (serverReleaseLoading && !serverReleaseStatus) {
+                    title.textContent = "Checking for updates…";
+                    version.textContent = "";
+                    details.hidden = true;
+                    return;
+                }
+                if (!serverReleaseStatus) {
+                    title.textContent = "Release information unavailable";
+                    version.textContent = "Check for a published Covey release.";
+                    details.hidden = true;
+                    return;
+                }
+                const release = serverReleaseStatus;
+                title.textContent = release.updateAvailable
+                    ? `Covey ${release.latestVersion} is available`
+                    : "Covey is up to date";
+                version.textContent = `Installed version ${release.currentVersion || "development"}`;
+                details.hidden = false;
+                notes.textContent = release.releaseNotes || "No release notes were provided.";
+                status.textContent = release.applyMessage || release.error || "";
+                view.href = release.releaseUrl || "https://github.com/monster-party/Covey/releases";
+                view.textContent = release.updateAvailable ? "View release" : "Release history";
+                apply.hidden =
+                    !release.updateAvailable ||
+                    release.updateMode !== "managed" ||
+                    !!release.applied;
+                apply.disabled = !!release.applying;
+                apply.textContent = release.applying ? "Updating…" : "Update Covey";
+            }
+            async function loadServerRelease(force = false) {
+                if (serverReleaseLoading) return;
+                serverReleaseLoading = true;
+                renderServerRelease();
+                try {
+                    serverReleaseStatus = await api(
+                        "GET",
+                        `/api/updates${force ? "?refresh=1" : ""}`,
+                    );
+                } catch (error) {
+                    serverReleaseStatus = {
+                        currentVersion: null,
+                        latestVersion: null,
+                        updateAvailable: false,
+                        releaseNotes: "",
+                        releaseUrl: "https://github.com/monster-party/Covey/releases",
+                        updateMode: "manual",
+                        error: error.message,
+                    };
+                } finally {
+                    serverReleaseLoading = false;
+                    const toast = $("release-update-toast");
+                    if (toast) {
+                        let dismissedVersion = "";
+                        try {
+                            dismissedVersion = localStorage.getItem(
+                                "covey-dismissed-release",
+                            ) || "";
+                        } catch (error) {}
+                        toast.hidden =
+                            !serverReleaseStatus?.updateAvailable ||
+                            dismissedVersion === serverReleaseStatus.latestVersion;
+                        if (serverReleaseStatus?.updateAvailable)
+                            $("release-update-toast-title").textContent =
+                                `Covey ${serverReleaseStatus.latestVersion} is available`;
+                    }
+                    renderServerRelease();
                 }
             }
             function mkSwitch(on) {
@@ -3669,6 +3777,10 @@
             }
             function renderCustomThemeEditor() {
                 if (!customThemeDraft) return;
+                $("custom-theme-title").textContent = customThemeEditingId
+                    ? "Edit theme"
+                    : "Create theme";
+                $("custom-theme-delete").hidden = !customThemeEditingId;
                 $("custom-theme-light").value = customThemeDraft.lightPrimary;
                 $("custom-theme-dark").value = customThemeDraft.darkPrimary;
                 $("custom-theme-name").value = customThemeDraft.name;
@@ -3682,9 +3794,17 @@
                 setCustomThemePreview($("custom-theme-light-preview"), palette.light);
                 setCustomThemePreview($("custom-theme-dark-preview"), palette.dark);
             }
-            function openCustomThemeEditor(returnFocus) {
+            function openCustomThemeEditor(theme = null, returnFocus = null) {
                 customThemeReturnFocus = returnFocus || document.activeElement;
-                customThemeDraft = { ...customTheme };
+                customThemeEditingId = theme?.id || null;
+                customThemeDraft = theme
+                    ? { ...theme }
+                    : {
+                          id: null,
+                          name: "My theme",
+                          lightPrimary: "#4f5bd5",
+                          darkPrimary: "#8a94f0",
+                      };
                 customThemeOpen = true;
                 $("custom-theme-modal").hidden = false;
                 $("settings-dialog").inert = true;
@@ -3695,6 +3815,7 @@
                 const target = customThemeReturnFocus;
                 customThemeOpen = false;
                 customThemeDraft = null;
+                customThemeEditingId = null;
                 customThemeReturnFocus = null;
                 $("custom-theme-modal").hidden = true;
                 $("settings-dialog").inert = false;
@@ -3702,23 +3823,45 @@
                     requestAnimationFrame(() => target?.isConnected && target.focus());
             }
             function saveCustomTheme() {
-                customTheme = {
+                const id = customThemeEditingId ||
+                    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+                const savedTheme = {
                     ...customThemeDraft,
+                    id,
                     name: customThemeDraft.name.trim() || "My theme",
                 };
-                customThemeConfigured = true;
-                GT.T.custom = GT.createCustomTheme(
-                    customTheme.lightPrimary,
-                    customTheme.darkPrimary,
-                    customTheme.name,
+                const index = customThemes.findIndex((theme) => theme.id === id);
+                if (index >= 0) customThemes[index] = savedTheme;
+                else customThemes.push(savedTheme);
+                const key = `custom:${id}`;
+                GT.T[key] = GT.createCustomTheme(
+                    savedTheme.lightPrimary,
+                    savedTheme.darkPrimary,
+                    savedTheme.name,
                 );
-                pal = "custom";
+                pal = key;
                 saveSet();
                 paint();
                 closeCustomThemeEditor({ restoreFocus: false });
                 render();
                 requestAnimationFrame(() =>
-                    document.querySelector('[data-theme-key="custom"]')?.focus(),
+                    document.querySelector(`[data-theme-key="${key}"]`)?.focus(),
+                );
+            }
+            function deleteCustomTheme() {
+                if (!customThemeEditingId) return;
+                const key = `custom:${customThemeEditingId}`;
+                customThemes = customThemes.filter(
+                    (theme) => theme.id !== customThemeEditingId,
+                );
+                delete GT.T[key];
+                if (pal === key) pal = "sand";
+                saveSet();
+                paint();
+                closeCustomThemeEditor({ restoreFocus: false });
+                render();
+                requestAnimationFrame(() =>
+                    document.querySelector('[data-create-custom-theme]')?.focus(),
                 );
             }
             function renderTheme() {
@@ -3749,7 +3892,7 @@
                 const md = eff(),
                     tb = $("themes");
                 tb.innerHTML = "";
-                Object.entries(GT.T).filter(([k]) => k !== "custom").forEach(([k, t]) => {
+                Object.entries(GT.T).filter(([k]) => !k.startsWith("custom")).forEach(([k, t]) => {
                     const c = t[md];
                     const b = el(
                         "button",
@@ -3776,28 +3919,23 @@
                     };
                     tb.append(b);
                 });
-                const customPalette = customThemeConfigured
-                    ? GT.createCustomTheme(
-                          customTheme.lightPrimary,
-                          customTheme.darkPrimary,
-                          customTheme.name,
-                      )
-                    : null;
-                const customButton = el(
-                    "button",
-                    "appearance-theme-choice is-custom flex flex-col gap-1.5",
-                );
-                customButton.type = "button";
-                customButton.dataset.themeKey = "custom";
-                customButton.setAttribute("aria-pressed", pal === "custom" ? "true" : "false");
-                customButton.setAttribute(
-                    "aria-label",
-                    customThemeConfigured
-                        ? `Edit ${customTheme.name} theme`
-                        : "Add custom theme",
-                );
-                const customSwatch = el("span", "appearance-theme-swatch flex w-full");
-                if (customPalette) {
+                customThemes.forEach((theme) => {
+                    const key = `custom:${theme.id}`;
+                    const customPalette = GT.createCustomTheme(
+                        theme.lightPrimary,
+                        theme.darkPrimary,
+                        theme.name,
+                    );
+                    GT.T[key] = customPalette;
+                    const customButton = el(
+                        "button",
+                        "appearance-theme-choice flex flex-col gap-1.5",
+                    );
+                    customButton.type = "button";
+                    customButton.dataset.themeKey = key;
+                    customButton.setAttribute("aria-pressed", pal === key ? "true" : "false");
+                    customButton.setAttribute("aria-label", `Use ${theme.name} theme`);
+                    const customSwatch = el("span", "appearance-theme-swatch flex w-full");
                     const colors = customPalette[md];
                     customSwatch.style.borderColor = colors.line;
                     [colors.bg, colors.card, colors.line, colors.accent, colors.ink].forEach((color) => {
@@ -3805,13 +3943,53 @@
                         segment.style.background = color;
                         customSwatch.append(segment);
                     });
-                } else customSwatch.innerHTML = ic("plus", 18);
-                customButton.append(
-                    customSwatch,
-                    el("span", null, customThemeConfigured ? customTheme.name : "Add custom"),
+                    customButton.append(customSwatch, el("span", null, theme.name));
+                    customButton.onclick = () => {
+                        pal = key;
+                        saveSet();
+                        paint();
+                        render();
+                    };
+                    const item = el("div", "appearance-theme-item");
+                    item.append(customButton);
+                    if (customThemeManagerOpen) {
+                        customButton.tabIndex = -1;
+                        const edit = el(
+                            "button",
+                            "appearance-theme-manage",
+                            "Edit",
+                        );
+                        edit.type = "button";
+                        edit.setAttribute(
+                            "aria-label",
+                            `Edit ${theme.name} theme`,
+                        );
+                        edit.onclick = () =>
+                            openCustomThemeEditor(theme, edit);
+                        item.append(edit);
+                    }
+                    tb.append(item);
+                });
+                const createButton = el(
+                    "button",
+                    "appearance-theme-choice is-create flex flex-col gap-1.5",
                 );
-                customButton.onclick = () => openCustomThemeEditor(customButton);
-                tb.append(customButton);
+                createButton.type = "button";
+                createButton.dataset.createCustomTheme = "";
+                createButton.setAttribute("aria-label", "Create custom theme");
+                const createSwatch = el("span", "appearance-theme-swatch");
+                createSwatch.innerHTML = ic("plus", 20);
+                createButton.append(createSwatch, el("span", null, "Create"));
+                createButton.onclick = () => openCustomThemeEditor(null, createButton);
+                tb.append(createButton);
+                const manageAll = $("custom-theme-manage-all");
+                if (!customThemes.length) customThemeManagerOpen = false;
+                manageAll.hidden = !customThemes.length;
+                manageAll.textContent = customThemeManagerOpen ? "Done" : "Manage";
+                manageAll.setAttribute(
+                    "aria-pressed",
+                    String(customThemeManagerOpen),
+                );
                 $("autosw").checked = auto;
                 $("darkmode").checked = eff() === "dark";
                 $("autotimes").style.opacity = auto ? "1" : ".5";
@@ -4252,14 +4430,33 @@
                 if (!customThemeDraft) return;
                 customThemeDraft.name = event.target.value.slice(0, 30);
             };
+            $("custom-theme-manage-all").onclick = () => {
+                customThemeManagerOpen = !customThemeManagerOpen;
+                renderTheme();
+            };
             $("custom-theme-close").onclick = () => closeCustomThemeEditor();
             $("custom-theme-cancel").onclick = () => closeCustomThemeEditor();
+            $("custom-theme-delete").onclick = deleteCustomTheme;
             $("custom-theme-save").onclick = saveCustomTheme;
             $("custom-theme-modal").onclick = (event) => {
                 if (event.target === $("custom-theme-modal")) closeCustomThemeEditor();
             };
             $("setbtn").onclick = () => openGlobalSettings($("setbtn"));
             $("server-update-refresh").onclick = () => window.location.reload();
+            $("release-update-open").onclick = () => {
+                setTab = "server";
+                openGlobalSettings($("release-update-open"));
+            };
+            $("release-update-dismiss").onclick = () => {
+                if (serverReleaseStatus?.latestVersion)
+                    try {
+                        localStorage.setItem(
+                            "covey-dismissed-release",
+                            serverReleaseStatus.latestVersion,
+                        );
+                    } catch (error) {}
+                $("release-update-toast").hidden = true;
+            };
             $("server-settings-save").onclick = () => {
                 const address = $("server-address").value.trim(),
                     port = Number($("server-port").value),
@@ -4292,6 +4489,28 @@
                     else window.location.assign(target.href);
                 } catch (error) {
                     message.textContent = "The server address could not be saved.";
+                }
+            };
+            $("server-release-check").onclick = () => loadServerRelease(true);
+            $("server-release-apply").onclick = async () => {
+                const button = $("server-release-apply"),
+                    message = $("server-release-status");
+                button.disabled = true;
+                message.textContent = "Starting the update…";
+                try {
+                    const result = await api("POST", "/api/updates/apply", {
+                        version: serverReleaseStatus.latestVersion,
+                    });
+                    serverReleaseStatus = {
+                        ...serverReleaseStatus,
+                        applying: false,
+                        applied: true,
+                        applyMessage: result.message,
+                    };
+                    renderServerRelease();
+                } catch (error) {
+                    message.textContent = error.message;
+                    button.disabled = false;
                 }
             };
             $("keep-screen-awake").onchange = (event) => {
@@ -4592,6 +4811,7 @@
             wakeChrome();
             setInterval(load, 60000);
             setInterval(checkForServerUpdate, 30000);
+            setInterval(loadServerRelease, 6 * 60 * 60 * 1000);
             setInterval(tick, 10000);
             document.querySelectorAll("[data-i]").forEach((e) => {
                 e.innerHTML = ic(e.dataset.i, +e.dataset.s || 20);
@@ -4633,5 +4853,6 @@
             status("");
             updateSyncBadge();
             checkForServerUpdate();
+            loadServerRelease();
             render();
             load().finally(hideSplash);

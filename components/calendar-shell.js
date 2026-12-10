@@ -155,6 +155,16 @@ export function mountCalendarShell(root) {
             </span>
             <button id="server-update-refresh" type="button">Refresh</button>
           </div>
+          <div id="release-update-toast" class="server-update-toast" role="status" aria-live="polite" hidden>
+            <span class="server-update-toast-copy">
+              <strong id="release-update-toast-title">A Covey update is available</strong>
+              <small>Review the release notes before updating.</small>
+            </span>
+            <span class="server-update-toast-actions">
+              <button id="release-update-open" type="button">Review</button>
+              <button id="release-update-dismiss" type="button" class="server-update-toast-dismiss" aria-label="Dismiss update notification"><i data-i="x" data-s="18"></i></button>
+            </span>
+          </div>
           <div id="surface-controls" class="surface-controls" aria-label="Surface controls">
             <nav id="page-pagination" class="page-pagination" aria-label="Covey pages">
               <button type="button" class="page-pagination-target" data-page="glance" aria-label="Open Today" aria-current="page"><span></span></button>

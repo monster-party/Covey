@@ -15,6 +15,7 @@ import { isValidPersonImage, loadPeopleStore, savePeopleStore } from './people-s
 import { loadHouseholdSettings, saveHouseholdSettings } from './household-settings-store.js';
 import { resolveRuntimeOptions } from './runtime-config.js';
 import { createTaskRepository, TaskStoreError } from './task-store.js';
+import { createReleaseUpdateService, ReleaseUpdateError } from './release-updates.js';
 
 const moduleDirectory = process.env.COVEY_RUNTIME_ROOT
   ? path.resolve(process.env.COVEY_RUNTIME_ROOT)
@@ -27,6 +28,7 @@ export function createCoveyRuntime({
   legacyCalendars = {},
   davClientFactory = createDAVClient,
   version = null,
+  releaseUpdates = null,
   logger = console,
   statusOutput = process.stdout,
 } = {}) {
@@ -163,6 +165,19 @@ app.get('/api/status', (_req, res) => res.json({
   tasks: tasks.list().tasks.length,
   iCloudConnected: !!ctx,
 }));
+app.get('/api/updates', async (req, res) => {
+  if (!releaseUpdates) return res.status(503).json({ error: 'Software updates are unavailable.' });
+  res.json(await releaseUpdates.check({ force: req.query.refresh === '1' }));
+});
+app.post('/api/updates/apply', async (req, res) => {
+  if (!releaseUpdates) return res.status(503).json({ error: 'Software updates are unavailable.' });
+  try {
+    res.status(202).json(await releaseUpdates.apply(req.body?.version));
+  } catch (error) {
+    logger.error?.(error);
+    res.status(error instanceof ReleaseUpdateError ? error.status : 500).json({ error: error.message });
+  }
+});
 app.get('/', (_req, res) => {
   const page = fs.readFileSync(indexPath, 'utf8');
   res.type('html').send(page.replace('<!--SERVER-->', '<script>window.GAGGLE_SERVER = true</script>'));
@@ -590,7 +605,17 @@ export async function startCoveyFromEnvironment(env = process.env, runtimeOverri
   const packageVersion = env.COVEY_VERSION || (metadataPath
     ? JSON.parse(fs.readFileSync(metadataPath, 'utf8')).version
     : null);
-  const runtime = createCoveyRuntime({ ...options, version: packageVersion, ...runtimeOverrides });
+  const releaseUpdates = runtimeOverrides.releaseUpdates || createReleaseUpdateService({
+    currentVersion: packageVersion,
+    repository: env.COVEY_RELEASE_REPOSITORY || 'monster-party/Covey',
+    updateCommand: env.COVEY_UPDATE_COMMAND || '',
+  });
+  const runtime = createCoveyRuntime({
+    ...options,
+    version: packageVersion,
+    releaseUpdates,
+    ...runtimeOverrides,
+  });
   await runtime.start({ port: options.port, host: options.host });
   return runtime;
 }

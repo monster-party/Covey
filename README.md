@@ -132,6 +132,52 @@ and contains:
 Artifacts are built for the platform and processor running the build. Manual
 npm installations continue to use `.env` and `npm start`.
 
+## Releases and software updates
+
+Pushing a version tag such as `0.14.0` runs the release workflow. The tag must
+match the version in `package.json`. GitHub builds
+and verifies standalone server artifacts for Linux, macOS, and Windows, packages
+the macOS menu-bar app, generates SHA-256 checksums, attaches GitHub Actions
+build-provenance attestations, and publishes everything to one GitHub release
+with release notes.
+
+Covey Server checks the latest published release when a display starts and then
+every six hours. When a newer version exists, displays show a dismissible toast.
+**Review** opens **Settings → Server → Software update**, where the installed
+version, new version, and release notes are shown. Updates never start from the
+toast.
+
+Standalone Linux and macOS release artifacts can update in place when
+`COVEY_DATA_DIR` points outside the installation directory. Their bundled
+updater downloads the matching release archive, verifies it against
+`SHA256SUMS.txt`, verifies its GitHub build-provenance attestation, keeps the
+previous installation as `<install>.previous`, and stages the new version.
+GitHub CLI (`gh`) must be installed on the server for provenance verification.
+Restart the service after the updater finishes. Windows,
+npm, source checkouts, and the macOS app show the release link instead of
+guessing how the administrator wants them updated.
+
+Administrators can enable Covey's **Update Covey** button for any deployment by
+setting `COVEY_UPDATE_COMMAND` to a trusted local deployment command. Covey runs
+that command with `COVEY_CURRENT_VERSION`, `COVEY_TARGET_VERSION`,
+`COVEY_RELEASE_TAG`, and `COVEY_RELEASE_URL` in its environment. The command is server configuration and
+is never returned to browser clients. For systemd, keep household data in a
+separate directory and restart the unit after the update command succeeds:
+
+```ini
+Environment=COVEY_DATA_DIR=/home/covey/covey-data
+Environment=COVEY_UPDATE_COMMAND=/usr/local/bin/deploy-covey
+```
+
+The release API is `GET /api/updates`; adding `?refresh=1` bypasses its 15-minute
+cache. `POST /api/updates/apply` is available only when a managed update command
+is configured. Draft and prerelease GitHub releases are ignored. A release
+artifact can be independently checked with GitHub CLI before deployment:
+
+```sh
+gh attestation verify covey-server-linux-x64.tar.gz --repo monster-party/Covey
+```
+
 ## Building the macOS host
 
 On macOS with Xcode installed, build the menu bar host and its private server

@@ -40,16 +40,29 @@ await build({
 });
 
 fs.cpSync(path.join(rootDirectory, 'dist'), publicDirectory, { recursive: true });
-const nodeExecutable = path.join(binDirectory, 'node');
+const nodeExecutableName = process.platform === 'win32' ? 'node.exe' : 'node';
+const nodeExecutable = path.join(binDirectory, nodeExecutableName);
 fs.copyFileSync(process.execPath, nodeExecutable);
 fs.chmodSync(nodeExecutable, 0o755);
 
-const launcherPath = path.join(artifactDirectory, 'covey-server');
+const launcherName = process.platform === 'win32' ? 'covey-server.cmd' : 'covey-server';
+const launcherPath = path.join(artifactDirectory, launcherName);
 fs.writeFileSync(
   launcherPath,
-  '#!/bin/sh\nDIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"\nexec "$DIR/bin/node" "$DIR/server.cjs" "$@"\n',
+  process.platform === 'win32'
+    ? '@echo off\r\n"%~dp0bin\\node.exe" "%~dp0server.cjs" %*\r\n'
+    : '#!/bin/sh\nDIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"\nexec "$DIR/bin/node" "$DIR/server.cjs" "$@"\n',
   { mode: 0o755 },
 );
+
+if (process.platform !== 'win32') {
+  const updaterPath = path.join(artifactDirectory, 'update-covey');
+  fs.copyFileSync(
+    path.join(rootDirectory, 'scripts', 'update-standalone-server.sh'),
+    updaterPath,
+  );
+  fs.chmodSync(updaterPath, 0o755);
+}
 
 fs.writeFileSync(
   path.join(artifactDirectory, 'manifest.json'),
@@ -59,7 +72,8 @@ fs.writeFileSync(
     platform: process.platform,
     architecture: process.arch,
     node: process.versions.node,
-    executable: 'covey-server',
+    executable: launcherName,
+    updater: process.platform === 'win32' ? null : 'update-covey',
   }, null, 2)}\n`,
 );
 

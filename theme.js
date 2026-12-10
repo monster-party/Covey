@@ -225,10 +225,11 @@
                 function apply(p, m) {
                     p = T.hasOwnProperty(p) ? p : "sand";
                     var t = T[p][m],
-                        r = document.documentElement;
+                        r = document.documentElement,
+                        themeKey = p.indexOf("custom:") === 0 ? "custom" : p;
                     for (var k in t) r.style.setProperty("--" + k, t[k]);
                     r.dataset.theme = m;
-                    r.dataset.ambientTheme = p;
+                    r.dataset.ambientTheme = themeKey;
                     r.dataset.ambientMode = m;
                     r.dataset.occasionTheme =
                         p === "christmas" ? "christmas" : "none";
@@ -256,7 +257,21 @@
                         localStorage.getItem("gaggle-settings") || "{}",
                     );
                 } catch (e) {}
-                if (
+                if (Array.isArray(s.customThemes))
+                    s.customThemes.forEach(function (theme) {
+                        if (
+                            theme &&
+                            /^[a-z0-9-]{1,40}$/i.test(theme.id) &&
+                            validHex(theme.lightPrimary) &&
+                            validHex(theme.darkPrimary)
+                        )
+                            T["custom:" + theme.id] = createCustomTheme(
+                                theme.lightPrimary,
+                                theme.darkPrimary,
+                                theme.name,
+                            );
+                    });
+                else if (
                     s.customTheme &&
                     validHex(s.customTheme.lightPrimary) &&
                     validHex(s.customTheme.darkPrimary)

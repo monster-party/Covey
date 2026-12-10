@@ -1,0 +1,109 @@
+name: Covey release
+
+on:
+  push:
+    tags:
+      - "*.*.*"
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  server:
+    name: Server (${{ matrix.name }})
+    strategy:
+      matrix:
+        include:
+          - name: Linux x64
+            os: ubuntu-latest
+          - name: macOS
+            os: macos-14
+          - name: Windows x64
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify release version
+        shell: bash
+        run: node -e "const p=require('./package.json'); if (p.version !== process.env.GITHUB_REF_NAME.replace(/^v/,'')) throw new Error('Tag and package version do not match')"
+      - run: npm test
+      - run: npm run build:server
+      - run: npm run verify:server
+      - name: Package server (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          directory="$(find artifacts -maxdepth 1 -type d -name 'covey-server-*' -print -quit)"
+          archive="$(basename "$directory").tar.gz"
+          tar -czf "artifacts/$archive" -C artifacts "$(basename "$directory")"
+      - name: Package server (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $directory = Get-ChildItem artifacts -Directory -Filter 'covey-server-*' | Select-Object -First 1
+          Compress-Archive -Path $directory.FullName -DestinationPath "artifacts/$($directory.Name).zip"
+      - name: Attest server artifact (Unix)
+        if: runner.os != 'Windows'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: artifacts/*.tar.gz
+      - name: Attest server artifact (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: artifacts/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: covey-server-${{ runner.os }}-${{ runner.arch }}
+          path: |
+            artifacts/*.tar.gz
+            artifacts/*.zip
+          if-no-files-found: error
+
+  macos-app:
+    name: macOS app
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify release version
+        run: node -e "const p=require('./package.json'); if (p.version !== process.env.GITHUB_REF_NAME.replace(/^v/,'')) throw new Error('Tag and package version do not match')"
+      - run: npm run build:macos
+      - name: Package app
+        run: ditto -c -k --sequesterRsrc --keepParent "artifacts/Covey Server.app" "artifacts/Covey-Server-macOS-${{ runner.arch }}.zip"
+      - name: Attest macOS app
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: artifacts/Covey-Server-macOS-*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: covey-server-macos-app
+          path: artifacts/Covey-Server-macOS-*.zip
+
+  publish:
+    name: Publish GitHub release
+    needs: [server, macos-app]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Create checksums
+        working-directory: release-assets
+        run: sha256sum * > SHA256SUMS.txt
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" --verify-tag --generate-notes --title "Covey ${GITHUB_REF_NAME#v}" release-assets/*

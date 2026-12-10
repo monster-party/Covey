@@ -113,6 +113,7 @@ final class ServerController: ObservableObject {
             process.standardError = output
             process.environment = inheritedEnvironment.merging([
                 "COVEY_RUNTIME_ROOT": paths.root.path,
+                "COVEY_PACKAGED_HOST": "macos",
                 "COVEY_ASSETS_DIR": paths.publicAssets.path,
                 "COVEY_DATA_DIR": dataDirectory.path,
                 "COVEY_HOST": "0.0.0.0",

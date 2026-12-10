@@ -232,6 +232,10 @@ test("offers an in-app refresh when the Covey Server runtime changes", () => {
     assert.match(app, /server-update-refresh"\)\.onclick = \(\) => window\.location\.reload\(\)/);
     assert.match(app, /setInterval\(checkForServerUpdate, 30000\)/);
     assert.match(styles, /\.server-update-toast[^}]*backdrop-filter:blur\(18px\)/);
+    assert.match(calendar, /id="release-update-toast"[\s\S]*?release-update-open[\s\S]*?release-update-dismiss/);
+    assert.match(app, /setInterval\(loadServerRelease, 6 \* 60 \* 60 \* 1000\)/);
+    assert.match(app, /release-update-open[\s\S]*?setTab = "server"/);
+    assert.match(app, /covey-dismissed-release/);
 });
 
 test("shows Server settings in browsers and native displays", () => {
@@ -308,12 +312,23 @@ test("builds custom themes from light and dark primary colors", () => {
     assert.match(settings, /custom-theme-dark-preview/);
     assert.match(theme, /function createCustomTheme\(lightPrimary, darkPrimary, name\)/);
     assert.match(theme, /on: luminance\(lightPrimary\)/);
-    assert.match(theme, /T\.custom = createCustomTheme/);
-    assert.match(app, /customThemeConfigured \? \{ customTheme \} : \{\}/);
-    assert.match(app, /GT\.T\.custom = GT\.createCustomTheme/);
-    assert.match(app, /pal = "custom"/);
-    assert.match(app, /customThemeConfigured \? customTheme\.name : "Add custom"/);
+    assert.match(theme, /Array\.isArray\(s\.customThemes\)/);
+    assert.match(theme, /T\["custom:" \+ theme\.id\] = createCustomTheme/);
+    assert.match(app, /customThemes,/);
+    assert.match(app, /customThemes\.forEach\(\(theme\) =>/);
+    assert.match(app, /customButton\.onclick = \(\) => \{[\s\S]*?pal = key/);
+    assert.match(settings, /id="custom-theme-manage-all"/);
+    assert.match(settings, /appearance-theme-heading[\s\S]*?custom-theme-manage-all/);
+    assert.doesNotMatch(settings, /custom-theme-manager-panel/);
+    assert.match(app, /customThemeManagerOpen[\s\S]*?appearance-theme-manage/);
+    assert.match(app, /edit\.onclick = \(\) =>[\s\S]*?openCustomThemeEditor\(theme, edit\)/);
+    assert.match(app, /createButton\.onclick = \(\) => openCustomThemeEditor\(null, createButton\)/);
+    assert.match(app, /function deleteCustomTheme\(\)/);
+    assert.match(settings, /id="custom-theme-delete"/);
     assert.match(app, /colors\.bg, colors\.card, colors\.line, colors\.accent, colors\.ink/);
     assert.match(styles, /data-ambient-theme="custom"/);
+    assert.match(styles, /\.appearance-theme-choice\.is-create/);
+    assert.match(styles, /\.appearance-theme-manage/);
     assert.match(styles, /\.custom-theme-previews[^}]*grid-template-columns:1fr 1fr/);
+    assert.doesNotMatch(styles, /button:hover\s*\{[^}]*transform:/);
 });

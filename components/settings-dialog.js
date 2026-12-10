@@ -319,9 +319,12 @@ export function mountSettingsDialog(root) {
                         <section class="mt-7" aria-labelledby="appearance-color-heading">
                             <h3 id="appearance-color-heading" class="settings-section-title">Color</h3>
                             <div class="settings-group mt-3">
-                                <div class="appearance-theme-copy settings-setting-copy">
-                                    <span class="settings-setting-label">Theme</span>
-                                    <span class="settings-setting-description">Select a palette for Covey.</span>
+                                <div class="appearance-theme-heading">
+                                    <span class="settings-setting-copy">
+                                        <span class="settings-setting-label">Theme</span>
+                                        <span class="settings-setting-description">Select a palette for Covey.</span>
+                                    </span>
+                                    <button id="custom-theme-manage-all" type="button" class="settings-button settings-button-quiet" hidden>Manage</button>
                                 </div>
                                 <div id="themes" class="appearance-theme-grid grid grid-cols-6 gap-2"></div>
                             </div>
@@ -369,6 +372,26 @@ export function mountSettingsDialog(root) {
                                 <div class="settings-setting-row server-settings-action">
                                     <p id="server-settings-status" role="status" aria-live="polite" class="settings-group-message text-xs text-mute"></p>
                                     <button id="server-settings-save" type="button" class="settings-button settings-button-primary">Save and refresh</button>
+                                </div>
+                            </div>
+                        </section>
+                        <section class="mt-7" aria-labelledby="server-update-heading">
+                            <h3 id="server-update-heading" class="settings-section-title">Software update</h3>
+                            <div class="settings-group mt-3">
+                                <div class="settings-setting-row server-update-summary">
+                                    <span class="settings-setting-copy">
+                                        <span id="server-release-title" class="settings-setting-label">Checking for updates…</span>
+                                        <span id="server-release-version" class="settings-setting-description"></span>
+                                    </span>
+                                    <button id="server-release-check" type="button" class="settings-button settings-button-secondary">Check again</button>
+                                </div>
+                                <div id="server-release-details" class="server-release-details" hidden>
+                                    <p id="server-release-notes" class="server-release-notes"></p>
+                                    <p id="server-release-status" role="status" aria-live="polite" class="settings-group-message text-xs text-mute"></p>
+                                    <div class="server-release-actions">
+                                        <a id="server-release-view" class="settings-button settings-button-secondary" target="_blank" rel="noopener noreferrer">View release</a>
+                                        <button id="server-release-apply" type="button" class="settings-button settings-button-primary" hidden>Update Covey</button>
+                                    </div>
                                 </div>
                             </div>
                         </section>
@@ -443,8 +466,11 @@ export function mountSettingsDialog(root) {
                         </div>
                     </div>
                     <footer class="custom-theme-footer">
-                        <button id="custom-theme-cancel" type="button" class="settings-button settings-button-secondary">Cancel</button>
-                        <button id="custom-theme-save" type="button" class="settings-button settings-button-primary">Save theme</button>
+                        <button id="custom-theme-delete" type="button" class="settings-button settings-button-danger" hidden>Delete theme</button>
+                        <span class="custom-theme-footer-actions">
+                            <button id="custom-theme-cancel" type="button" class="settings-button settings-button-secondary">Cancel</button>
+                            <button id="custom-theme-save" type="button" class="settings-button settings-button-primary">Save theme</button>
+                        </span>
                     </footer>
                 </section>
             </div>
