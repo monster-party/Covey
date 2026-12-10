@@ -1,6 +1,6 @@
 {
   "name": "covey-calendar",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "private": false,
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "build:web": "vite build",
     "build:server": "npm run build:web && node scripts/build-server-artifact.js",
     "build:macos": "npm run build:server && node scripts/build-macos-app.js",
+    "build:android": "cd android && ./gradlew bundleRelease",
     "verify:server": "node scripts/verify-server-artifact.js",
     "test": "node --test"
   },

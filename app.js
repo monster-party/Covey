@@ -20,6 +20,14 @@
             mountEventDialogs(document.getElementById("dialogs-root"));
             mountSettingsDialog(document.getElementById("settings-root"));
 
+            const isCoveyNativeApp = /\bCoveyDisplay\//.test(navigator.userAgent);
+            if (isCoveyNativeApp) {
+                document.documentElement.classList.add("covey-native-app");
+                document
+                    .querySelectorAll("[data-browser-only]")
+                    .forEach((element) => (element.hidden = true));
+            }
+
             const eventStartChime = new Audio(
                 new URL("./sounds/event-start-chime.mp3", import.meta.url).href,
             );
@@ -118,6 +126,8 @@
                     '<path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/>',
                 heart:
                     '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/>',
+                server:
+                    '<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01"/><path d="M7 17h.01"/>',
                 "book-open":
                     '<path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-4a3 3 0 0 0-3 2 3 3 0 0 0-3-2H5a2 2 0 0 1-2-2Z"/>',
                 music:
@@ -319,7 +329,8 @@
                 );
                 if (st.days >= 1 && st.days <= 7) days = st.days;
                 if (st.hide) Object.assign(hide, st.hide);
-                if (st.palette && GT.T.hasOwnProperty(st.palette))
+                if (st.occasionTheme === "christmas") pal = "christmas";
+                else if (st.palette && GT.T.hasOwnProperty(st.palette))
                     pal = st.palette;
                 if (st.text && GT.TX.hasOwnProperty(st.text)) txt = st.text;
                 auto = !!st.auto;
@@ -406,7 +417,8 @@
                 tomorrowEventsError = "",
                 setOpen = false,
                 setTab = "calendars",
-                settingsReturnFocus = null;
+                settingsReturnFocus = null,
+                serverRuntimeIdentity = "";
             let householdTasks = [],
                 tasksStatus = "idle",
                 tasksMessage = "",
@@ -468,6 +480,7 @@
             }
             async function requestScreenWakeLock() {
                 if (
+                    isCoveyNativeApp ||
                     !keepScreenAwake ||
                     document.visibilityState !== "visible" ||
                     !("wakeLock" in navigator) ||
@@ -515,6 +528,25 @@
                     .querySelectorAll(".status")
                     .forEach((e) => (e.textContent = t));
             };
+            async function checkForServerUpdate() {
+                if (demo) return;
+                try {
+                    const response = await fetch("/api/health", { cache: "no-store" });
+                    if (!response.ok) return;
+                    const health = await response.json();
+                    const identity = `${health.version || "unknown"}|${health.startedAt || ""}`;
+                    if (!health.startedAt) return;
+                    if (!serverRuntimeIdentity) {
+                        serverRuntimeIdentity = identity;
+                        return;
+                    }
+                    if (identity !== serverRuntimeIdentity)
+                        $("server-update-toast").hidden = false;
+                } catch (error) {
+                    // Updates briefly take the server offline. The next poll
+                    // will surface the refresh action once it is reachable.
+                }
+            }
             function timeAgo(d) {
                 if (!d) return "";
                 const s = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
@@ -1117,6 +1149,8 @@
                 GT.apply(pal, eff());
                 document.body.dataset.ambientTheme = pal;
                 document.body.dataset.ambientMode = eff();
+                document.body.dataset.occasionTheme =
+                    pal === "christmas" ? "christmas" : "none";
                 if ($("darkmode")) $("darkmode").checked = eff() === "dark";
             }
             function setDarkMode(enabled) {
@@ -2795,6 +2829,7 @@
                     renderWeekHours();
                     renderWakeLockSettings();
                     renderTodaySettings();
+                    renderServerSettings();
                 }
                 $("sheet").classList.toggle("hidden", !sheet);
                 $("sheet").classList.toggle("flex", sheet);
@@ -2902,6 +2937,7 @@
                             today: "Today",
                             sounds: "Sounds",
                             appearance: "Appearance",
+                            server: "Server",
                             about: "About",
                         })[setTab];
                 back.classList.toggle("hidden", !subviewOpen);
@@ -2925,6 +2961,7 @@
                     ["today", "Today", "sun", "Preferences"],
                     ["sounds", "Sounds", "bell", "Preferences"],
                     ["appearance", "Appearance", "paintbrush-vertical", "Preferences"],
+                    ["server", "Server", "server", "Covey"],
                     ["about", "About", "heart", "Covey"],
                 ];
                 if (demo) tabs.splice(1, 1);
@@ -2951,10 +2988,31 @@
                         render();
                     };
                     tb.append(b);
+                    $("tab-" + k).hidden = false;
                     $("tab-" + k).style.display =
                         k === setTab && !calendarFormOpen ? "" : "none";
                 });
                 renderCalendarPage();
+            }
+            function renderServerSettings() {
+                const address = $("server-address"),
+                    port = $("server-port"),
+                    message = $("server-settings-status");
+                if (!address || !port || !message) return;
+                try {
+                    const config = window.CoveyNative
+                        ? JSON.parse(window.CoveyNative.getServerConfig() || "{}")
+                        : {
+                              address: window.location.hostname,
+                              port: Number(window.location.port) ||
+                                  (window.location.protocol === "https:" ? 443 : 80),
+                          };
+                    if (document.activeElement !== address) address.value = config.address || "";
+                    if (document.activeElement !== port) port.value = config.port || 3030;
+                    message.textContent = "";
+                } catch (error) {
+                    message.textContent = "The current server address could not be read.";
+                }
             }
             function mkSwitch(on) {
                 const b = el(
@@ -3907,6 +3965,41 @@
                 }
             };
             $("setbtn").onclick = () => openGlobalSettings($("setbtn"));
+            $("server-update-refresh").onclick = () => window.location.reload();
+            $("server-settings-save").onclick = () => {
+                const address = $("server-address").value.trim(),
+                    port = Number($("server-port").value),
+                    message = $("server-settings-status");
+                if (!address) {
+                    message.textContent = "Enter the Covey Server address.";
+                    return;
+                }
+                if (!Number.isInteger(port) || port < 1 || port > 65535) {
+                    message.textContent = "Enter a port between 1 and 65535.";
+                    return;
+                }
+                try {
+                    message.textContent = "Saving and refreshing…";
+                    if (window.CoveyNative) {
+                        if (!window.CoveyNative.updateServer(address, port))
+                            throw new Error("invalid server");
+                        return;
+                    }
+                    const host = address.includes(":") && !address.startsWith("[") &&
+                        !address.includes("://") ? `[${address}]` : address;
+                    const target = new URL(
+                        address.includes("://") ? address : `${window.location.protocol}//${host}`,
+                    );
+                    target.port = String(port);
+                    target.pathname = "/";
+                    target.search = "";
+                    target.hash = "";
+                    if (target.origin === window.location.origin) window.location.reload();
+                    else window.location.assign(target.href);
+                } catch (error) {
+                    message.textContent = "The server address could not be saved.";
+                }
+            };
             $("keep-screen-awake").onchange = (event) => {
                 keepScreenAwake = event.target.checked;
                 saveSet();
@@ -4109,7 +4202,7 @@
             $("vw").onclick = () => setView("week");
             $("vl").onclick = () => setView("list");
             const fullscreenButton = $("settings-fullscreen");
-            if (!document.documentElement.requestFullscreen)
+            if (isCoveyNativeApp || !document.documentElement.requestFullscreen)
                 fullscreenButton.hidden = true;
             fullscreenButton.onclick = () => {
                 try {
@@ -4129,6 +4222,7 @@
                     requestScreenWakeLock();
                     tick();
                     load();
+                    checkForServerUpdate();
                 }
             });
             addEventListener("resize", render);
@@ -4161,6 +4255,7 @@
             $("topbar").addEventListener("focusin", wakeChrome);
             wakeChrome();
             setInterval(load, 60000);
+            setInterval(checkForServerUpdate, 30000);
             setInterval(tick, 10000);
             document.querySelectorAll("[data-i]").forEach((e) => {
                 e.innerHTML = ic(e.dataset.i, +e.dataset.s || 20);
@@ -4189,5 +4284,6 @@
             setActivePage("glance");
             status("");
             updateSyncBadge();
+            checkForServerUpdate();
             render();
             load().finally(hideSplash);

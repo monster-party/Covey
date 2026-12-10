@@ -99,6 +99,7 @@ export const AMBIENT_THEME_NAMES = [
     "blossom",
     "slate",
     "amber",
+    "christmas",
 ];
 
 export function ambientEventKind(event) {

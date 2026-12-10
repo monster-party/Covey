@@ -137,6 +137,7 @@ test("exposes weather navigation states and all Covey Glance themes", () => {
         "blossom",
         "slate",
         "amber",
+        "christmas",
     ]);
 });
 

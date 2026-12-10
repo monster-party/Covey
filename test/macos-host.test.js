@@ -30,6 +30,8 @@ test('defines a menu-bar macOS host for the bundled server', () => {
   assert.match(controller, /"COVEY_HOST": "0\.0\.0\.0"/);
   assert.match(controller, /func localIPv4Address\(\)/);
   assert.match(controller, /setString\(networkURL\.absoluteString/);
+  assert.match(controller, /NetService\([\s\S]*?type: "_covey\._tcp\."/);
+  assert.match(controller, /publishDiscoveryService\(\)/);
   assert.match(controller, /process\.terminationHandler/);
   assert.match(controller, /serverIsHealthy\(\)/);
   assert.match(controller, /isUsingExistingServer = true/);
@@ -50,6 +52,8 @@ test('defines a menu-bar macOS host for the bundled server', () => {
   assert.match(build, /Covey Server\.app/);
   assert.match(build, /CFBundleIconFile/);
   assert.match(build, /CoveyServer\.icns/);
+  assert.match(build, /NSLocalNetworkUsageDescription/);
+  assert.match(build, /_covey\._tcp/);
   assert.match(build, /iconutil/);
   assert.match(build, /codesign/);
 });

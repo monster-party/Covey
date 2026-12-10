@@ -196,7 +196,7 @@ export function mountSettingsDialog(root) {
                                 </div>
                             </div>
                         </section>
-                        <section class="mt-7" aria-labelledby="view-display-heading">
+                        <section class="mt-7" aria-labelledby="view-display-heading" data-browser-only>
                             <h3 id="view-display-heading" class="settings-section-title">Display</h3>
                             <div class="settings-group mt-3">
                                 <div class="settings-setting-row view-setting-row">
@@ -223,14 +223,14 @@ export function mountSettingsDialog(root) {
                                         <input id="today-enabled" type="checkbox" role="switch" aria-labelledby="ambient-mode-label" class="settings-toggle-input" />
                                     </span>
                                 </div>
-                                <label class="settings-setting-row">
+                                <label class="settings-setting-row" data-browser-only>
                                     <span class="settings-setting-copy">
                                         <span class="settings-setting-label">Keep screen awake</span>
                                         <span class="settings-setting-description">Prevent the display from sleeping while Covey is visible. This may increase battery use.</span>
                                     </span>
                                     <input id="keep-screen-awake" type="checkbox" role="switch" class="settings-toggle-input" />
                                 </label>
-                                <p id="wake-lock-status" role="alert" class="settings-group-message text-xs text-mute empty:hidden"></p>
+                                <p id="wake-lock-status" role="alert" class="settings-group-message text-xs text-mute empty:hidden" data-browser-only></p>
                             </div>
                         </section>
                         <section class="mt-7" aria-labelledby="ambient-weather-heading">
@@ -342,6 +342,29 @@ export function mountSettingsDialog(root) {
                                 <div id="autotimes" class="settings-group-fields grid grid-cols-2 gap-3">
                                     <label class="settings-setting-label">Dark from<input id="dfrom" type="time" class="settings-field mt-1 w-full" /></label>
                                     <label class="settings-setting-label">Light from<input id="dto" type="time" class="settings-field mt-1 w-full" /></label>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                    <div id="tab-server">
+                        <section aria-labelledby="server-connection-heading">
+                            <h3 id="server-connection-heading" class="settings-section-title">Connection</h3>
+                            <div class="settings-group mt-3">
+                                <div class="settings-setting-copy server-settings-copy">
+                                    <span class="settings-setting-label">Covey Server</span>
+                                    <span class="settings-setting-description">Connect this display to a Covey Server on your local network.</span>
+                                </div>
+                                <div class="settings-group-fields server-settings-fields">
+                                    <label class="settings-setting-label">Server address
+                                        <input id="server-address" type="text" inputmode="url" autocomplete="off" class="settings-field mt-1 w-full" placeholder="192.168.1.20" />
+                                    </label>
+                                    <label class="settings-setting-label">Port
+                                        <input id="server-port" type="number" inputmode="numeric" min="1" max="65535" class="settings-field mt-1 w-full" value="3030" />
+                                    </label>
+                                </div>
+                                <div class="settings-setting-row server-settings-action">
+                                    <p id="server-settings-status" role="status" aria-live="polite" class="settings-group-message text-xs text-mute"></p>
+                                    <button id="server-settings-save" type="button" class="settings-button settings-button-primary">Save and refresh</button>
                                 </div>
                             </div>
                         </section>

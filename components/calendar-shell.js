@@ -142,6 +142,19 @@ export function mountCalendarShell(root) {
               <h1 class="sr-only">Tasks</h1>
             </section>
           </div>
+          <div class="occasion-decor" aria-hidden="true">
+            <span class="occasion-scene-piece occasion-scene-gingerbread"></span>
+            <span class="occasion-scene-piece occasion-scene-snowglobe"></span>
+            <span class="occasion-scene-piece occasion-scene-characters-left"></span>
+            <span class="occasion-scene-piece occasion-scene-characters-right"></span>
+          </div>
+          <div id="server-update-toast" class="server-update-toast" role="status" aria-live="polite" hidden>
+            <span class="server-update-toast-copy">
+              <strong>Covey was updated</strong>
+              <small>Tap Refresh to apply the latest version.</small>
+            </span>
+            <button id="server-update-refresh" type="button">Refresh</button>
+          </div>
           <div id="surface-controls" class="surface-controls" aria-label="Surface controls">
             <button id="setbtn" type="button" class="surface-companion surface-settings" aria-label="Settings" title="Settings">
               <i data-i="settings" data-s="18"></i>

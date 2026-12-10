@@ -44,6 +44,36 @@ test("includes the theme bootstrap in the production module graph", () => {
     assert.match(app, /import "\.\/theme\.js";/);
 });
 
+test("supports Christmas as a reversible occasion theme", () => {
+    const app = read("app.js");
+    const calendar = read("components/calendar-shell.js");
+    const settings = read("components/settings-dialog.js");
+    const styles = read("style.css");
+    const theme = read("theme.js");
+
+    assert.match(theme, /var T = \{[\s\S]*?christmas:/);
+    assert.match(theme, /p === "christmas" \? "christmas" : "none"/);
+    assert.match(app, /GT\.apply\(pal, eff\(\)\)/);
+    assert.doesNotMatch(settings, /id="occasion-themes"/);
+    assert.match(app, /Object\.entries\(GT\.T\)/);
+    assert.match(calendar, /class="occasion-decor"/);
+    assert.match(calendar, /occasion-scene-gingerbread/);
+    assert.match(calendar, /occasion-scene-characters-right/);
+    assert.match(styles, /christmas-characters-left\.png/);
+    assert.match(styles, /christmas-characters-right\.png/);
+    assert.match(styles, /christmas-sticker-gingerbread\.png/);
+    assert.match(styles, /christmas-sticker-snowglobe\.png/);
+    assert.match(styles, /\.occasion-decor[^}]*z-index:\s*0/);
+    assert.match(styles, /\.covey-page-track[^}]*z-index:\s*2/);
+    assert.match(styles, /data-active-page="glance"[^}]*\.occasion-decor/);
+    assert.doesNotMatch(styles, /data-occasion-theme="christmas"[^}]*\.ambient-glance-header[^}]*(?:padding|margin|transform)/);
+    assert.match(styles, /@media \(max-width:899px\)[\s\S]*?\.occasion-decor \{ display:none !important; \}/);
+    assert.doesNotMatch(styles, /occasion-sticker|drop-shadow\(2px 0 0/);
+    assert.doesNotMatch(styles, /occasion-scene-(?:gingerbread|snowglobe|characters-left|characters-right)[^}]*rotate/);
+    assert.match(styles, /data-occasion-theme="christmas"/);
+    assert.match(styles, /data-ambient-theme="christmas"[^}]*--ambient-base:#e3eee6/);
+});
+
 test("keeps the mounted calendar root at full viewport height", () => {
     const styles = read("style.css");
 
@@ -177,4 +207,31 @@ test("opens every modal with a blurred backdrop and shared surface motion", () =
     assert.match(styles, /@keyframes modal-surface-in/);
     assert.match(styles, /backdrop-filter:\s*blur\(12px\)/);
     assert.match(styles, /prefers-reduced-motion[\s\S]*?#task-composer[\s\S]*?animation:none !important/);
+});
+
+test("offers an in-app refresh when the Covey Server runtime changes", () => {
+    const app = read("app.js");
+    const calendar = read("components/calendar-shell.js");
+    const styles = read("style.css");
+
+    assert.match(calendar, /id="server-update-toast"[\s\S]*?Covey was updated/);
+    assert.match(calendar, /id="server-update-refresh"[\s\S]*?>Refresh</);
+    assert.match(app, /fetch\("\/api\/health", \{ cache: "no-store" \}\)/);
+    assert.match(app, /health\.version[\s\S]*?health\.startedAt/);
+    assert.match(app, /identity !== serverRuntimeIdentity[\s\S]*?server-update-toast/);
+    assert.match(app, /server-update-refresh"\)\.onclick = \(\) => window\.location\.reload\(\)/);
+    assert.match(app, /setInterval\(checkForServerUpdate, 30000\)/);
+    assert.match(styles, /\.server-update-toast[^}]*backdrop-filter:blur\(18px\)/);
+});
+
+test("shows Server settings in browsers and native displays", () => {
+    const app = read("app.js");
+    const settings = read("components/settings-dialog.js");
+
+    assert.match(settings, /<div id="tab-server">/);
+    assert.doesNotMatch(settings, /id="tab-server"[^>]*(?:hidden|data-native-only)/);
+    assert.match(app, /\["server", "Server", "server", "Covey"\]/);
+    assert.match(app, /window\.CoveyNative[\s\S]*?updateServer\(address, port\)/);
+    assert.match(app, /target\.origin === window\.location\.origin[\s\S]*?window\.location\.reload\(\)/);
+    assert.match(app, /window\.location\.assign\(target\.href\)/);
 });

@@ -97,6 +97,9 @@ const infoPlist = `<?xml version="1.0" encoding="UTF-8"?>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSLocalNetworkUsageDescription</key><string>Covey Server makes your family calendar available to devices on your home network.</string>
+  <key>NSBonjourServices</key>
+  <array><string>_covey._tcp</string></array>
 </dict>
 </plist>
 `;

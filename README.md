@@ -10,6 +10,7 @@ Covey is a minimal, family-focused calendar that brings your iCloud calendars in
 - Sync status indicator with offline and retry states
 - Light and dark themes, including scheduled theme changes
 - Multiple color palettes and adjustable text size
+- Color themes for special occasions, including an illustrated Christmas palette
 - Calendar visibility filters
 - Preferences saved in the browser
 - Minimal interface that fades secondary controls when idle
@@ -143,11 +144,40 @@ runtime, so people using the app do not need Node or npm installed.
 Covey Server listens on the Mac's local network so household devices on the
 same Wi-Fi can connect. Use **Copy address** in the menu bar to copy the Mac's
 current network URL. macOS may ask for permission to accept incoming network
-connections the first time a new development build runs.
+connections the first time a new development build runs. While running, the
+host also advertises `_covey._tcp` over Bonjour so the Android companion can
+find it without requiring the household to type an IP address.
 
 This phase produces an ad-hoc signed development build rather than a notarized
 DMG. Environment credentials remain available as a development fallback, and a
 manual npm installation remains fully supported alongside the app.
+
+## Building the Android companion
+
+The `android/` project is a deliberately thin fullscreen client for a Covey
+Server on the same Wi-Fi network. It discovers the macOS host automatically,
+but does not require the macOS app: an address for any npm, Linux, Windows, or
+macOS Covey Server can always be entered manually. It stores a successfully
+connected address as a fallback. From Covey's root screen, use Android's Back
+action to reopen the server chooser and change the address. The screen remains
+awake while the app is open and immersive mode is restored whenever it regains
+focus.
+
+Open `android/` in Android Studio, install Android SDK 35 when prompted, and run
+the `app` configuration on a tablet. For a local release bundle, configure a
+release upload key through `COVEY_UPLOAD_STORE_FILE`,
+`COVEY_UPLOAD_STORE_PASSWORD`, `COVEY_UPLOAD_KEY_ALIAS`, and
+`COVEY_UPLOAD_KEY_PASSWORD`, then run:
+
+```sh
+npm run build:android
+```
+
+The resulting `.aab` can be uploaded to a private Google Play internal-testing
+track. Keep the application ID `app.covey.display` and increment `versionCode`
+for every upload. Google Play manages native shell updates; routine calendar,
+task, and visual changes continue to come from Covey Server and do not require
+a new Android release.
 
 ## How it works
 

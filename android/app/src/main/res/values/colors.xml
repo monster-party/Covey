@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="covey_terracotta">#DD6D4A</color>
+    <color name="covey_ink">#1E293B</color>
+    <color name="covey_canvas">#F6F2ED</color>
+    <color name="covey_white">#FFFFFF</color>
+</resources>

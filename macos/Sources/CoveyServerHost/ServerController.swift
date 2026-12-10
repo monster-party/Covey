@@ -41,6 +41,7 @@ final class ServerController: ObservableObject {
     private var process: Process?
     private var startupTask: Task<Void, Never>?
     private var healthTask: Task<Void, Never>?
+    private var discoveryService: NetService?
     private var isStopping = false
     private let credentialStore = CredentialStore()
 
@@ -77,6 +78,7 @@ final class ServerController: ObservableObject {
                 self.recentLog = "Connected to an existing healthy Covey Server on port \(self.port)."
                 self.isUsingExistingServer = true
                 self.state = .running
+                self.publishDiscoveryService()
                 self.startupTask = nil
                 return
             }
@@ -148,6 +150,7 @@ final class ServerController: ObservableObject {
         healthTask?.cancel()
         healthTask = nil
         guard let process else {
+            stopDiscoveryService()
             isUsingExistingServer = false
             state = .stopped
             return
@@ -164,6 +167,7 @@ final class ServerController: ObservableObject {
             }
         }
         self.process = nil
+        stopDiscoveryService()
         isUsingExistingServer = false
         state = .stopped
     }
@@ -259,11 +263,13 @@ final class ServerController: ObservableObject {
                 guard self.process?.isRunning == true else { return }
                 if await self.serverIsHealthy() {
                     self.state = .running
+                    self.publishDiscoveryService()
                     return
                 }
                 try? await Task.sleep(nanoseconds: 250_000_000)
             }
             if self.process?.isRunning == true {
+                self.stopDiscoveryService()
                 self.state = .failed("The server started but did not become ready.")
             }
         }
@@ -288,6 +294,7 @@ final class ServerController: ObservableObject {
         healthTask?.cancel()
         healthTask = nil
         process = nil
+        stopDiscoveryService()
         isUsingExistingServer = false
         if isStopping {
             isStopping = false
@@ -303,6 +310,27 @@ final class ServerController: ObservableObject {
             message = "Server exited with status \(status)."
         }
         state = .failed(message)
+    }
+
+    private func publishDiscoveryService() {
+        guard discoveryService == nil else { return }
+        let service = NetService(
+            domain: "local.",
+            type: "_covey._tcp.",
+            name: "Covey Server",
+            port: Int32(port)
+        )
+        service.setTXTRecord(NetService.data(fromTXTRecord: [
+            "path": Data("/".utf8),
+            "service": Data("covey-server".utf8),
+        ]))
+        service.publish()
+        discoveryService = service
+    }
+
+    private func stopDiscoveryService() {
+        discoveryService?.stop()
+        discoveryService = nil
     }
 
     private func appendLog(_ text: String) {
