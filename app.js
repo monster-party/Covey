@@ -406,6 +406,10 @@
                 todayWeatherStatus = "idle",
                 todayWeatherMessage = "",
                 todayWeatherLastRequestAt = 0,
+                weatherLocationMatch = todayWeatherLocation,
+                weatherLocationSuggestions = [],
+                weatherLocationSearchTimer = null,
+                weatherLocationSearchSequence = 0,
                 loadedMonths = [],
                 todayEventCacheDate = "",
                 todayEventCache = [],
@@ -461,7 +465,7 @@
                             taskCompleteSoundEnabled,
                             todayEventChimeVolume,
                             todayWeatherEnabled,
-                            todayWeatherLocation,
+                            ...(demo ? { todayWeatherLocation } : {}),
                             todayTemperatureUnit,
                         }),
                     );
@@ -1047,6 +1051,15 @@
                             "The running server is out of date. Stop and restart Covey to load the latest settings API.",
                         );
                     }
+                    if (
+                        r.status === 404 &&
+                        method === "PUT" &&
+                        url === "/api/config/weather"
+                    ) {
+                        throw new Error(
+                            "The connected Covey Server is out of date. Update and restart the server, then refresh this display.",
+                        );
+                    }
                     const message = (j && j.error) || `Request failed (HTTP ${r.status})`;
                     if (
                         r.status === 400 &&
@@ -1204,13 +1217,18 @@
                 });
                 $("today-weather-enabled").checked = todayWeatherEnabled;
                 $("today-temperature-unit").value = todayTemperatureUnit;
-                if (document.activeElement !== $("today-weather-location"))
+                if (
+                    document.activeElement !== $("today-weather-location") &&
+                    weatherLocationMatch === todayWeatherLocation
+                )
                     $("today-weather-location").value = todayWeatherLocation;
                 $("today-temperature-unit").disabled = !todayWeatherEnabled;
                 $("today-weather-location").disabled = !todayWeatherEnabled;
                 $("today-weather-location-save").disabled =
                     !todayWeatherEnabled ||
-                    !$("today-weather-location").value.trim();
+                    !$("today-weather-location").value.trim() ||
+                    ($("today-weather-location").value.trim() !== todayWeatherLocation &&
+                        !weatherLocationMatch);
                 $("today-weather-fields").style.opacity = todayWeatherEnabled
                     ? "1"
                     : ".55";
@@ -1218,6 +1236,67 @@
                     "aria-disabled",
                     String(!todayWeatherEnabled),
                 );
+            }
+            function formatWeatherLocation(place) {
+                return [place.name, place.admin1, place.country]
+                    .filter((part, index, parts) => part && parts.indexOf(part) === index)
+                    .join(", ");
+            }
+            function renderWeatherLocationSuggestions() {
+                const list = $("today-weather-location-suggestions");
+                const input = $("today-weather-location");
+                list.replaceChildren();
+                weatherLocationSuggestions.forEach((place) => {
+                    const label = formatWeatherLocation(place);
+                    const option = el("button", "weather-location-suggestion", label);
+                    option.type = "button";
+                    option.setAttribute("role", "option");
+                    option.onclick = () => {
+                        input.value = label;
+                        weatherLocationMatch = label;
+                        weatherLocationSuggestions = [];
+                        renderWeatherLocationSuggestions();
+                        $("today-weather-location-status").textContent =
+                            `Matched ${label}.`;
+                        renderTodaySettings();
+                    };
+                    list.append(option);
+                });
+                list.hidden = weatherLocationSuggestions.length === 0;
+                input.setAttribute("aria-expanded", String(!list.hidden));
+            }
+            async function searchWeatherLocations(query) {
+                const sequence = ++weatherLocationSearchSequence;
+                const parameters = new URLSearchParams({
+                    name: query,
+                    count: "5",
+                    language: "en",
+                    format: "json",
+                });
+                try {
+                    const response = await fetch(
+                        "https://geocoding-api.open-meteo.com/v1/search?" + parameters,
+                    );
+                    if (!response.ok) throw new Error();
+                    const result = await response.json();
+                    if (sequence !== weatherLocationSearchSequence) return;
+                    weatherLocationSuggestions = result.results || [];
+                    weatherLocationMatch = weatherLocationSuggestions[0]
+                        ? formatWeatherLocation(weatherLocationSuggestions[0])
+                        : "";
+                    renderWeatherLocationSuggestions();
+                    $("today-weather-location-status").textContent = weatherLocationMatch
+                        ? `Matched ${weatherLocationMatch}. Choose another result if needed.`
+                        : "No matching city or postal code found.";
+                } catch (_) {
+                    if (sequence !== weatherLocationSearchSequence) return;
+                    weatherLocationSuggestions = [];
+                    weatherLocationMatch = "";
+                    renderWeatherLocationSuggestions();
+                    $("today-weather-location-status").textContent =
+                        "Location search is unavailable. Try again shortly.";
+                }
+                renderTodaySettings();
             }
             function ensureTodayEvents(date) {
                 if (demo) {
@@ -4059,25 +4138,63 @@
                 renderTodayOverlay(true);
             };
             $("today-weather-location").oninput = () => {
-                $("today-weather-location-status").textContent = "";
+                const query = $("today-weather-location").value.trim();
+                clearTimeout(weatherLocationSearchTimer);
+                weatherLocationMatch = query === todayWeatherLocation ? query : "";
+                weatherLocationSuggestions = [];
+                renderWeatherLocationSuggestions();
+                if (query.length < 2) {
+                    $("today-weather-location-status").textContent = query
+                        ? "Keep typing to find a location."
+                        : "";
+                } else if (query !== todayWeatherLocation) {
+                    $("today-weather-location-status").textContent = "Finding locations…";
+                    weatherLocationSearchTimer = setTimeout(
+                        () => searchWeatherLocations(query),
+                        350,
+                    );
+                }
                 renderTodaySettings();
             };
-            $("today-weather-location-save").onclick = () => {
-                const location = $("today-weather-location").value.trim();
+            $("today-weather-location").onblur = () =>
+                setTimeout(() => {
+                    weatherLocationSuggestions = [];
+                    renderWeatherLocationSuggestions();
+                }, 150);
+            $("today-weather-location-save").onclick = async () => {
+                const typedLocation = $("today-weather-location").value.trim();
+                const location = typedLocation === todayWeatherLocation
+                    ? typedLocation
+                    : weatherLocationMatch;
                 if (!location) {
                     $("today-weather-location-status").textContent =
-                        "Enter a city or postal code first.";
+                        "Choose a matched city or postal code first.";
                     return;
                 }
-                todayWeatherLocation = location;
+                const saveButton = $("today-weather-location-save");
+                saveButton.disabled = true;
+                $("today-weather-location-status").textContent = "Saving location…";
+                try {
+                    const saved = demo
+                        ? { weatherLocation: location }
+                        : await api("PUT", "/api/config/weather", { location });
+                    todayWeatherLocation = saved.weatherLocation;
+                    weatherLocationMatch = todayWeatherLocation;
+                    $("today-weather-location").value = todayWeatherLocation;
+                    if (demo) saveSet();
+                } catch (error) {
+                    $("today-weather-location-status").textContent =
+                        `Could not save location: ${error.message}`;
+                    renderTodaySettings();
+                    return;
+                }
                 todayWeather = null;
                 todayWeatherRequestDate = "";
                 todayWeatherStatus = "idle";
                 todayWeatherMessage = "";
                 todayWeatherLastRequestAt = 0;
-                saveSet();
                 $("today-weather-location-status").textContent =
-                    "Weather location saved.";
+                    "Weather location saved for every device.";
                 renderTodaySettings();
                 renderTodayOverlay(true);
             };
@@ -4266,6 +4383,18 @@
                         kinds = c.kinds;
                         calendarConfigs = c.calendars || [];
                         people = c.people || [];
+                        const serverWeatherLocation =
+                            typeof c.weatherLocation === "string"
+                                ? c.weatherLocation.trim()
+                                : "";
+                        if (serverWeatherLocation) {
+                            todayWeatherLocation = serverWeatherLocation;
+                            weatherLocationMatch = serverWeatherLocation;
+                        } else if (todayWeatherLocation) {
+                            api("PUT", "/api/config/weather", {
+                                location: todayWeatherLocation,
+                            }).catch(() => {});
+                        }
                         syncTitlePeople($("title").value);
                         renderWhoOptions();
                         renderTasksPage();

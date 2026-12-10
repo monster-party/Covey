@@ -838,6 +838,11 @@ textarea:disabled {
 .settings-setting-label { color: var(--ink); font-size: 0.925rem; font-weight: 500; letter-spacing: -0.01em; }
 .settings-setting-description { max-width: 31rem; color: var(--mute); font-size: 0.8rem; line-height: 1.4; }
 .settings-group-fields { margin: 0.25rem; border-radius: 0.75rem; background: color-mix(in srgb, var(--bg) 66%, var(--card)); padding: 1rem; transition: opacity 160ms ease; }
+.weather-location-picker { position:relative; }
+.weather-location-suggestions { position:absolute; z-index:20; top:calc(100% + .35rem); right:0; left:0; overflow:hidden; border:1px solid var(--line); border-radius:.85rem; background:var(--card); box-shadow:0 14px 32px color-mix(in srgb, var(--ink) 14%, transparent); }
+.weather-location-suggestion { display:block; width:100%; min-height:44px; border:0; padding:.65rem .8rem; background:transparent; color:var(--ink); text-align:left; font:inherit; }
+.weather-location-suggestion:hover,.weather-location-suggestion:focus-visible { background:color-mix(in srgb, var(--accent) 10%, var(--card)); outline:none; }
+.weather-location-suggestion + .weather-location-suggestion { border-top:1px solid var(--line); }
 .settings-sound-controls { display:grid; grid-template-columns:auto minmax(8rem,1fr) 3rem auto; align-items:center; gap:.75rem; }
 .settings-sound-controls input[type="range"] { width:100%; accent-color:var(--accent); }
 .settings-sound-controls output { color:var(--mute); font-size:.8rem; font-variant-numeric:tabular-nums; text-align:right; }

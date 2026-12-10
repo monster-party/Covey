@@ -65,6 +65,23 @@ test('starts and stops Covey from explicit runtime dependencies', async () => {
     assert.equal(status.calendars, 1);
     assert.equal(status.tasks, 0);
 
+    const configResponse = await fetch(`http://127.0.0.1:${address.port}/api/config`);
+    assert.equal((await configResponse.json()).weatherLocation, '');
+    const weatherResponse = await fetch(
+      `http://127.0.0.1:${address.port}/api/config/weather`,
+      {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ location: '  Dundas, Ontario, Canada  ' }),
+      },
+    );
+    assert.equal(weatherResponse.status, 200);
+    assert.equal((await weatherResponse.json()).weatherLocation, 'Dundas, Ontario, Canada');
+    assert.equal(
+      JSON.parse(fs.readFileSync(path.join(dataDirectory, 'settings.json'), 'utf8')).weatherLocation,
+      'Dundas, Ontario, Canada',
+    );
+
     const createResponse = await fetch(`http://127.0.0.1:${address.port}/api/tasks`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

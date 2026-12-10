@@ -12,6 +12,7 @@ import {
   saveCalendarStore,
 } from './calendar-store.js';
 import { isValidPersonImage, loadPeopleStore, savePeopleStore } from './people-store.js';
+import { loadHouseholdSettings, saveHouseholdSettings } from './household-settings-store.js';
 import { resolveRuntimeOptions } from './runtime-config.js';
 import { createTaskRepository, TaskStoreError } from './task-store.js';
 
@@ -45,9 +46,11 @@ if (!fs.existsSync(indexPath)) {
 const calendarStorePath = path.join(dataDir, 'calendars.json');
 const peopleStorePath = path.join(dataDir, 'people.json');
 const taskStorePath = path.join(dataDir, 'tasks.json');
+const householdSettingsPath = path.join(dataDir, 'settings.json');
 let calendars;
 let people;
 let tasks;
+let householdSettings;
 
 try {
   calendars = loadCalendarStore(calendarStorePath, {
@@ -67,6 +70,11 @@ try {
   tasks = createTaskRepository(taskStorePath);
 } catch (error) {
   throw new Error(`Unable to load task configuration: ${error.message}`);
+}
+try {
+  householdSettings = loadHouseholdSettings(householdSettingsPath);
+} catch (error) {
+  throw new Error(`Unable to load household settings: ${error.message}`);
 }
 let KINDS = [...new Set(calendars.map((calendar) => calendar.type))];
 
@@ -226,7 +234,21 @@ app.get('/api/config', (_req, res) => res.json({
   kinds: KINDS,
   calendars: publicCalendars(),
   people: publicPeople(),
+  weatherLocation: householdSettings.weatherLocation,
 }));
+app.put('/api/config/weather', (req, res) => {
+  try {
+    const location = typeof req.body?.location === 'string' ? req.body.location.trim() : '';
+    if (!location) return res.status(400).json({ error: 'Enter a weather location.' });
+    householdSettings = saveHouseholdSettings(householdSettingsPath, {
+      ...householdSettings,
+      weatherLocation: location,
+    });
+    res.json({ weatherLocation: householdSettings.weatherLocation });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
 app.get('/api/config/people', (_req, res) => res.json({ people: publicPeople() }));
 
 app.post('/api/config/people', (req, res) => {

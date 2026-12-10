@@ -246,10 +246,10 @@ export function mountSettingsDialog(root) {
                                 <div id="today-weather-fields" class="settings-group-fields">
                                     <div class="grid items-end gap-3 sm:grid-cols-[1fr_2fr_auto]">
                                         <label for="today-temperature-unit" class="block text-sm font-medium">Temperature unit<select id="today-temperature-unit" class="settings-select mt-1 w-full"><option value="F">Fahrenheit (°F)</option><option value="C">Celsius (°C)</option></select></label>
-                                        <label for="today-weather-location" class="block text-sm font-medium">Weather location<input id="today-weather-location" type="text" maxlength="100" autocomplete="address-level2" placeholder="City or postal code" class="settings-field mt-1 w-full" /></label>
+                                        <div class="weather-location-picker"><label for="today-weather-location" class="block text-sm font-medium">Weather location<input id="today-weather-location" type="text" maxlength="100" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="today-weather-location-suggestions" aria-expanded="false" placeholder="City or postal code" class="settings-field mt-1 w-full" /></label><div id="today-weather-location-suggestions" role="listbox" class="weather-location-suggestions" hidden></div></div>
                                         <button id="today-weather-location-save" type="button" class="settings-button settings-button-secondary disabled:cursor-not-allowed">Save location</button>
                                     </div>
-                                    <p class="mt-2 text-xs text-mute">Your location stays in this browser. Open-Meteo receives it only to find the forecast.</p>
+                                    <p class="mt-2 text-xs text-mute">Saved to this Covey Server for every household display. Open-Meteo receives it only to find the forecast.</p>
                                     <p id="today-weather-location-status" role="status" aria-live="polite" class="mt-2 text-xs text-mute empty:hidden"></p>
                                 </div>
                             </div>

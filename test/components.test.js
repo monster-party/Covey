@@ -235,3 +235,20 @@ test("shows Server settings in browsers and native displays", () => {
     assert.match(app, /target\.origin === window\.location\.origin[\s\S]*?window\.location\.reload\(\)/);
     assert.match(app, /window\.location\.assign\(target\.href\)/);
 });
+
+test("stores one validated weather location for every household display", () => {
+    const app = read("app.js");
+    const settings = read("components/settings-dialog.js");
+    const server = read("server.js");
+
+    assert.match(settings, /role="combobox"[^>]*aria-controls="today-weather-location-suggestions"/);
+    assert.match(settings, /Saved to this Covey Server for every household display/);
+    assert.match(app, /geocoding-api\.open-meteo\.com\/v1\/search/);
+    assert.match(app, /count:\s*"5"/);
+    assert.match(app, /Matched \$\{weatherLocationMatch\}/);
+    assert.match(app, /api\("PUT", "\/api\/config\/weather", \{ location \}\)/);
+    assert.match(app, /connected Covey Server is out of date/);
+    assert.match(app, /serverWeatherLocation[\s\S]*?todayWeatherLocation = serverWeatherLocation/);
+    assert.match(server, /app\.put\('\/api\/config\/weather'/);
+    assert.match(server, /weatherLocation:\s*householdSettings\.weatherLocation/);
+});
