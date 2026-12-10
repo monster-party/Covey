@@ -10,9 +10,13 @@ Covey is a minimal, family-focused calendar that brings your iCloud calendars in
 - Sync status indicator with offline and retry states
 - Light and dark themes, including scheduled theme changes
 - Multiple color palettes and adjustable text size
+- Color themes for special occasions, including an illustrated Christmas palette
 - Calendar visibility filters
 - Preferences saved in the browser
 - Minimal interface that fades secondary controls when idle
+- Time-aware Today Mode with event-start animation and optional household sounds
+- Swipeable Today, Calendar, and Tasks pages with a compact floating page control
+- Optional screen wake lock for counter-mounted Android displays
 - Responsive layout for desktop and mobile devices
 - App icon, launch splash screen, and iOS Home Screen support
 - Open-source project designed to run on your own infrastructure
@@ -79,11 +83,114 @@ Then open [http://localhost:3000](http://localhost:3000) in your browser.
 
 The server reads `.env` at startup. If you change your configuration, stop and restart Covey.
 
+Covey's server runtime can also be embedded by another host, including the
+Covey Server macOS app. `createCoveyRuntime()` accepts credentials and explicit
+data and asset directories without reading `.env` or terminating the host
+process. Manual installations can optionally set `COVEY_DATA_DIR`,
+`COVEY_ASSETS_DIR`, `COVEY_HOST`, and `PORT`; the defaults preserve the existing
+`npm start` behavior.
+
+The server exposes `GET /api/health` for process health and `GET /api/status`
+for non-secret runtime status. These endpoints do not contact iCloud or return
+account credentials.
+
+For development, run:
+
+```sh
+npm run dev
+```
+
+Open the local URL shown in the terminal (normally [http://localhost:5173](http://localhost:5173)). Front-end changes refresh the browser automatically, and changes to the server restart it automatically. If that port is already occupied, Covey selects the next available one.
+
+## Building a standalone server runtime
+
+Covey can assemble a platform-specific server artifact that does not require a
+separate Node.js or npm installation:
+
+```sh
+npm run build:server
+npm run verify:server
+```
+
+The artifact is written to `artifacts/covey-server-<platform>-<architecture>`
+and contains:
+
+- `covey-server`, the launcher;
+- `bin/node`, the private Node.js runtime;
+- `server.cjs`, the bundled server and production dependencies;
+- `public/`, the compiled Covey web client; and
+- `manifest.json`, runtime and version metadata.
+
+Artifacts are built for the platform and processor running the build. Manual
+npm installations continue to use `.env` and `npm start`.
+
+## Building the macOS host
+
+On macOS with Xcode installed, build the menu bar host and its private server
+runtime with:
+
+```sh
+npm run build:macos
+```
+
+The resulting development app is written to `artifacts/Covey Server.app`. On
+first launch it walks through iCloud setup, stores the Apple ID email and
+app-specific password in macOS Keychain, and starts Covey Server only after
+setup is complete. It reports status from the menu bar, opens the calendar in
+the default browser, and stores application data in
+`~/Library/Application Support/Covey Server`. The bundle includes its own Node.js
+runtime, so people using the app do not need Node or npm installed.
+
+Covey Server listens on the Mac's local network so household devices on the
+same Wi-Fi can connect. Use **Copy address** in the menu bar to copy the Mac's
+current network URL. macOS may ask for permission to accept incoming network
+connections the first time a new development build runs. While running, the
+host also advertises `_covey._tcp` over Bonjour so the Android companion can
+find it without requiring the household to type an IP address.
+
+This phase produces an ad-hoc signed development build rather than a notarized
+DMG. Environment credentials remain available as a development fallback, and a
+manual npm installation remains fully supported alongside the app.
+
+## Building the Android companion
+
+The `android/` project is a deliberately thin fullscreen client for a Covey
+Server on the same Wi-Fi network. It discovers the macOS host automatically,
+but does not require the macOS app: an address for any npm, Linux, Windows, or
+macOS Covey Server can always be entered manually. It stores a successfully
+connected address as a fallback. From Covey's root screen, use Android's Back
+action to reopen the server chooser and change the address. The screen remains
+awake while the app is open and immersive mode is restored whenever it regains
+focus.
+
+Open `android/` in Android Studio, install Android SDK 35 when prompted, and run
+the `app` configuration on a tablet. For a local release bundle, configure a
+release upload key through `COVEY_UPLOAD_STORE_FILE`,
+`COVEY_UPLOAD_STORE_PASSWORD`, `COVEY_UPLOAD_KEY_ALIAS`, and
+`COVEY_UPLOAD_KEY_PASSWORD`, then run:
+
+```sh
+npm run build:android
+```
+
+The resulting `.aab` can be uploaded to a private Google Play internal-testing
+track. Keep the application ID `app.covey.display` and increment `versionCode`
+for every upload. Google Play manages native shell updates; routine calendar,
+task, and visual changes continue to come from Covey Server and do not require
+a new Android release.
+
 ## How it works
 
 Covey is a small Node.js application:
 
 - `server.js` runs the Express web server and exposes the calendar API.
+- `server-entry.js` launches the server for manual npm installations.
+- `server-artifact-entry.js` prepares paths for the standalone runtime.
+- `runtime-config.js` translates environment variables into the shared server runtime contract.
+- `scripts/build-server-artifact.js` assembles the bundled server, web client, and private Node runtime.
+- `scripts/build-macos-app.js` compiles and assembles the native macOS app bundle.
+- `macos/` contains the SwiftUI menu bar host that supervises the private server process.
+- `task-store.js` validates and atomically persists household tasks with revision-based conflict protection.
 - `calendar-store.js` validates and persists per-install calendar configuration in `data/calendars.json`.
 - `tsdav` handles CalDAV communication with iCloud.
 - `ical.js` parses and generates iCalendar data.
@@ -91,6 +198,29 @@ Covey is a small Node.js application:
 - `style.css` contains the shared stylesheet.
 
 Calendar events are read from and written to iCloud through the server. The browser does not connect directly to iCloud.
+
+## Local household tasks
+
+Covey Server is the source of truth for household tasks. Tasks are stored in
+`data/tasks.json` for manual installations, or in the data directory supplied
+by a packaged host. The versioned store uses owner-only permissions, atomic
+writes, deletion tombstones, and monotonically increasing revisions so clients
+can request incremental changes and detect stale updates.
+
+The initial task API is:
+
+- `GET /api/tasks` or `GET /api/tasks?since=<revision>`;
+- `POST /api/tasks`;
+- `PUT /api/tasks/:id`;
+- `POST /api/tasks/:id/complete`;
+- `POST /api/tasks/:id/reopen`; and
+- `DELETE /api/tasks/:id?revision=<revision>`.
+
+Task updates, completion, reopening, and deletion require the client's last
+known task revision. A stale mutation receives `409 Conflict` and the current
+task so one household device cannot silently overwrite another. Task UI and
+recurrence are intentionally deferred until the shared data contract has been
+exercised by the server and future clients.
 
 ## Privacy and local storage
 

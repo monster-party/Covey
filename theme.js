@@ -135,13 +135,39 @@
                             on: "#1c1206",
                         },
                     },
+                    christmas: {
+                        n: "Christmas",
+                        light: {
+                            bg: "#e7f0e9",
+                            card: "#fbfdf9",
+                            ink: "#183329",
+                            mute: "#60766d",
+                            line: "#cfddd3",
+                            accent: "#b6413c",
+                            on: "#ffffff",
+                        },
+                        dark: {
+                            bg: "#0d1914",
+                            card: "#17271f",
+                            ink: "#edf6ef",
+                            mute: "#9bb2a5",
+                            line: "#294136",
+                            accent: "#e2746e",
+                            on: "#24100f",
+                        },
+                    },
                 };
                 // Apply a palette and mode directly to the document root.
                 function apply(p, m) {
-                    var t = T[T.hasOwnProperty(p) ? p : "sand"][m],
+                    p = T.hasOwnProperty(p) ? p : "sand";
+                    var t = T[p][m],
                         r = document.documentElement;
                     for (var k in t) r.style.setProperty("--" + k, t[k]);
                     r.dataset.theme = m;
+                    r.dataset.ambientTheme = p;
+                    r.dataset.ambientMode = m;
+                    r.dataset.occasionTheme =
+                        p === "christmas" ? "christmas" : "none";
                 }
                 function mm(x) {
                     var a = x.split(":");
@@ -182,7 +208,9 @@
                 setText(s.text);
                 var re = /^\d\d:\d\d$/;
                 apply(
-                    s.palette || "sand",
+                    s.occasionTheme === "christmas"
+                        ? "christmas"
+                        : s.palette || "sand",
                     s.auto
                         ? sched(
                               re.test(s.darkFrom) ? s.darkFrom : "19:00",

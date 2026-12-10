@@ -1,6 +1,16 @@
 .env
 .env.*
 .DS_Store
+/.idea/
 /node_modules/
 /data/
+/dist/
+/artifacts/
+/macos/.build/
+/android/.gradle/
+/android/.idea/
+/android/local.properties
+/android/**/build/
+/android/*.jks
+/android/*.keystore
 .npm-cache/*
