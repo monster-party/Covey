@@ -157,6 +157,70 @@
                         },
                     },
                 };
+                function validHex(value) {
+                    return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+                }
+                function hexToRgb(hex) {
+                    return {
+                        r: parseInt(hex.slice(1, 3), 16),
+                        g: parseInt(hex.slice(3, 5), 16),
+                        b: parseInt(hex.slice(5, 7), 16),
+                    };
+                }
+                function rgbToHex(rgb) {
+                    return "#" + [rgb.r, rgb.g, rgb.b]
+                        .map(function (value) {
+                            return Math.round(Math.max(0, Math.min(255, value)))
+                                .toString(16)
+                                .padStart(2, "0");
+                        })
+                        .join("");
+                }
+                function mix(a, b, amount) {
+                    var first = hexToRgb(a), second = hexToRgb(b);
+                    return rgbToHex({
+                        r: first.r + (second.r - first.r) * amount,
+                        g: first.g + (second.g - first.g) * amount,
+                        b: first.b + (second.b - first.b) * amount,
+                    });
+                }
+                function luminance(hex) {
+                    var rgb = hexToRgb(hex);
+                    var channels = [rgb.r, rgb.g, rgb.b].map(function (value) {
+                        value /= 255;
+                        return value <= 0.03928
+                            ? value / 12.92
+                            : Math.pow((value + 0.055) / 1.055, 2.4);
+                    });
+                    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+                }
+                function createCustomTheme(lightPrimary, darkPrimary, name) {
+                    lightPrimary = validHex(lightPrimary) ? lightPrimary.toLowerCase() : "#4f5bd5";
+                    darkPrimary = validHex(darkPrimary) ? darkPrimary.toLowerCase() : "#8a94f0";
+                    return {
+                        n: typeof name === "string" && name.trim()
+                            ? name.trim().slice(0, 30)
+                            : "Custom",
+                        light: {
+                            bg: mix(lightPrimary, "#ffffff", 0.89),
+                            card: mix(lightPrimary, "#ffffff", 0.97),
+                            ink: mix(lightPrimary, "#101114", 0.86),
+                            mute: mix(lightPrimary, "#68707a", 0.74),
+                            line: mix(lightPrimary, "#ffffff", 0.78),
+                            accent: lightPrimary,
+                            on: luminance(lightPrimary) > 0.43 ? "#17201d" : "#ffffff",
+                        },
+                        dark: {
+                            bg: mix(darkPrimary, "#080a0d", 0.9),
+                            card: mix(darkPrimary, "#11151a", 0.82),
+                            ink: mix(darkPrimary, "#ffffff", 0.88),
+                            mute: mix(darkPrimary, "#b4bbc4", 0.72),
+                            line: mix(darkPrimary, "#29313a", 0.67),
+                            accent: darkPrimary,
+                            on: luminance(darkPrimary) > 0.43 ? "#101419" : "#ffffff",
+                        },
+                    };
+                }
                 // Apply a palette and mode directly to the document root.
                 function apply(p, m) {
                     p = T.hasOwnProperty(p) ? p : "sand";
@@ -192,6 +256,16 @@
                         localStorage.getItem("gaggle-settings") || "{}",
                     );
                 } catch (e) {}
+                if (
+                    s.customTheme &&
+                    validHex(s.customTheme.lightPrimary) &&
+                    validHex(s.customTheme.darkPrimary)
+                )
+                    T.custom = createCustomTheme(
+                        s.customTheme.lightPrimary,
+                        s.customTheme.darkPrimary,
+                        s.customTheme.name,
+                    );
                 try {
                     man = localStorage.getItem("gaggle-theme");
                 } catch (e) {}
@@ -226,5 +300,6 @@
                     apply: apply,
                     sched: sched,
                     setText: setText,
+                    createCustomTheme: createCustomTheme,
                 };
             })();

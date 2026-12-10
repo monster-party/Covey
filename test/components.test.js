@@ -184,18 +184,28 @@ test("presents Today, Calendar, and Tasks as swipeable sibling pages", () => {
     assert.doesNotMatch(app, /alignPagePagination\(\)[\s\S]{0,200}activePage !== "glance"/);
     assert.doesNotMatch(calendar, /id=["']page-actions["']/);
     assert.doesNotMatch(calendar, /id=["']topbar["'][\s\S]*?id=["'](?:addbtn|setbtn)["'][\s\S]*?<\/header>/);
-    assert.match(calendar, /id=["']surface-controls["'][\s\S]*?id=["']setbtn["'][\s\S]*?id=["']page-pagination["'][\s\S]*?id=["']addbtn["']/);
+    assert.match(calendar, /id=["']surface-controls["'][\s\S]*?id=["']page-pagination["'][\s\S]*?class=["']surface-actions["'][\s\S]*?id=["']setbtn["'][\s\S]*?id=["']addbtn["']/);
     assert.match(app, /activePage === "tasks"\) setTaskComposerOpen\(true, \$\("addbtn"\)\)/);
     assert.match(styles, /\.surface-companion,\.page-pagination\s*\{[^}]*backdrop-filter:blur\(24px\)/s);
     assert.match(styles, /\.surface-controls\[hidden\]\s*\{\s*display:none/);
     assert.match(styles, /\.page-pagination-target\s*\{[^}]*width:44px[^}]*height:44px/s);
     assert.match(styles, /\.surface-settings\s*\{[^}]*width:48px/s);
+    assert.match(styles, /\.surface-actions\s*\{[^}]*grid-column:3[^}]*justify-self:end/s);
     assert.match(styles, /\.surface-add\s*\{[^}]*min-width:7\.75rem/s);
     assert.match(styles, /#sheet,#event-detail,#task-composer\s*\{\s*z-index:80/);
     assert.match(styles, /data-active-page=["']tasks["'][^}]*translate3d\(-200%,0,0\)/);
     assert.match(styles, /\.covey-page\s*\{[^}]*background:transparent/s);
     assert.match(styles, /\.covey-glance-page \.ambient-page\s*\{[^}]*background:transparent/s);
     assert.doesNotMatch(styles, /\.covey-tasks-page\s*\{[^}]*radial-gradient/s);
+});
+
+test("aligns Today sync status with its cards and keeps Settings at bottom right", () => {
+    const styles = read("style.css");
+
+    const footer = styles.match(/\.ambient-glance-footer\s*\{([^}]*)\}/s)?.[1] || "";
+    assert.doesNotMatch(footer, /padding-left/);
+    assert.match(styles, /\.surface-actions\s*\{[^}]*grid-column:3[^}]*justify-self:end/s);
+    assert.match(styles, /\.surface-add\[hidden\]\s*\{\s*display:none/);
 });
 
 test("opens every modal with a blurred backdrop and shared surface motion", () => {
@@ -263,4 +273,47 @@ test("keeps optional task scheduling behind explicit actions", () => {
     assert.match(dialogs, /id="task-due-time-field"[^>]*hidden/);
     assert.match(styles, /\.task-schedule-add[^}]*min-height:44px/);
     assert.match(styles, /\.task-composer-form[^}]*margin:-\.2rem[^}]*padding:\.2rem[^}]*overflow-y:auto/);
+});
+
+test("lets households control task visibility on Today", () => {
+    const settings = read("components/settings-dialog.js");
+    const app = read("app.js");
+
+    assert.match(settings, /id="today-tasks-enabled"[^>]*role="switch"/);
+    assert.match(settings, /Show tasks/);
+    assert.match(app, /todayTasksEnabled = st\.todayTasksEnabled !== false/);
+    assert.match(app, /todayTasksEnabled && relevantTasks\.length/);
+    assert.match(app, /today-tasks-enabled["']\)\.onchange[\s\S]*?renderTodayOverlay\(true\)/);
+});
+
+test("keeps Return to Today focused on its preference switch", () => {
+    const settings = read("components/settings-dialog.js");
+    const app = read("app.js");
+
+    assert.doesNotMatch(settings, /id="today-preview"/);
+    assert.doesNotMatch(app, /today-preview/);
+});
+
+test("builds custom themes from light and dark primary colors", () => {
+    const settings = read("components/settings-dialog.js");
+    const app = read("app.js");
+    const theme = read("theme.js");
+    const styles = read("style.css");
+
+    assert.match(settings, /id="custom-theme-modal"/);
+    assert.match(settings, /id="custom-theme-light"[^>]*type="color"/);
+    assert.match(settings, /id="custom-theme-dark"[^>]*type="color"/);
+    assert.match(settings, /id="custom-theme-name"[^>]*maxlength="30"/);
+    assert.match(settings, /custom-theme-light-preview/);
+    assert.match(settings, /custom-theme-dark-preview/);
+    assert.match(theme, /function createCustomTheme\(lightPrimary, darkPrimary, name\)/);
+    assert.match(theme, /on: luminance\(lightPrimary\)/);
+    assert.match(theme, /T\.custom = createCustomTheme/);
+    assert.match(app, /customThemeConfigured \? \{ customTheme \} : \{\}/);
+    assert.match(app, /GT\.T\.custom = GT\.createCustomTheme/);
+    assert.match(app, /pal = "custom"/);
+    assert.match(app, /customThemeConfigured \? customTheme\.name : "Add custom"/);
+    assert.match(app, /colors\.bg, colors\.card, colors\.line, colors\.accent, colors\.ink/);
+    assert.match(styles, /data-ambient-theme="custom"/);
+    assert.match(styles, /\.custom-theme-previews[^}]*grid-template-columns:1fr 1fr/);
 });

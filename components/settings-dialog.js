@@ -213,16 +213,20 @@ export function mountSettingsDialog(root) {
                         <section aria-labelledby="ambient-display-heading">
                             <h3 id="ambient-display-heading" class="settings-section-title">Display</h3>
                             <div class="settings-group mt-3">
-                                <div class="settings-setting-row">
+                                <label class="settings-setting-row">
                                     <span class="settings-setting-copy">
                                         <span id="ambient-mode-label" class="settings-setting-label">Return to Today</span>
                                         <span class="settings-setting-description">Make Today the home page after Covey is inactive.</span>
                                     </span>
-                                    <span class="settings-actions">
-                                        <button id="today-preview" type="button" class="settings-button settings-button-secondary">Open</button>
-                                        <input id="today-enabled" type="checkbox" role="switch" aria-labelledby="ambient-mode-label" class="settings-toggle-input" />
+                                    <input id="today-enabled" type="checkbox" role="switch" aria-labelledby="ambient-mode-label" class="settings-toggle-input" />
+                                </label>
+                                <label class="settings-setting-row">
+                                    <span class="settings-setting-copy">
+                                        <span class="settings-setting-label">Show tasks</span>
+                                        <span class="settings-setting-description">Keep incomplete household tasks visible on Today.</span>
                                     </span>
-                                </div>
+                                    <input id="today-tasks-enabled" type="checkbox" role="switch" class="settings-toggle-input" />
+                                </label>
                                 <label class="settings-setting-row" data-browser-only>
                                     <span class="settings-setting-copy">
                                         <span class="settings-setting-label">Keep screen awake</span>
@@ -380,7 +384,7 @@ export function mountSettingsDialog(root) {
                             accounts, no ads, no analytics.
                         </p>
                         <a
-                            href="https://github.com/vinceangeloni/Covey"
+                            href="https://github.com/monster-party/Covey"
                             target="_blank"
                             rel="noopener noreferrer"
                             class="settings-button settings-button-secondary mt-1 inline-flex items-center gap-2"
@@ -393,6 +397,55 @@ export function mountSettingsDialog(root) {
                         </p>
                     </div>
                     </div>
+                </section>
+            </div>
+            <div id="custom-theme-modal" class="custom-theme-modal" hidden>
+                <section role="dialog" aria-modal="true" aria-labelledby="custom-theme-title" class="custom-theme-dialog">
+                    <header class="custom-theme-header">
+                        <div>
+                            <h2 id="custom-theme-title">Custom theme</h2>
+                            <p>Choose the primary colors. Covey creates the supporting palette.</p>
+                        </div>
+                        <button id="custom-theme-close" type="button" class="settings-icon-button" aria-label="Close custom theme"><i data-i="x"></i></button>
+                    </header>
+                    <div class="custom-theme-body">
+                        <div class="custom-theme-controls">
+                            <label class="custom-theme-name-field">
+                                <span>Theme name</span>
+                                <input id="custom-theme-name" type="text" maxlength="30" autocomplete="off" class="settings-field" placeholder="My theme" />
+                            </label>
+                            <label class="custom-theme-color-field">
+                                <span><strong>Light mode</strong><small>Primary color</small></span>
+                                <span class="custom-theme-color-control"><input id="custom-theme-light" type="color" value="#4f5bd5" /><output id="custom-theme-light-value">#4F5BD5</output></span>
+                            </label>
+                            <label class="custom-theme-color-field">
+                                <span><strong>Dark mode</strong><small>Primary color</small></span>
+                                <span class="custom-theme-color-control"><input id="custom-theme-dark" type="color" value="#8a94f0" /><output id="custom-theme-dark-value">#8A94F0</output></span>
+                            </label>
+                        </div>
+                        <div class="custom-theme-previews" aria-label="Theme preview">
+                            <article id="custom-theme-light-preview" class="custom-theme-preview">
+                                <span class="custom-theme-preview-mode">Light</span>
+                                <div class="custom-theme-preview-top"><span>Tuesday, December 10</span><strong>9:41</strong></div>
+                                <div class="custom-theme-preview-grid">
+                                    <section><small>Up next · in 24 min</small><strong>Family breakfast</strong><span>10:05 AM – 10:45 AM</span><button type="button" tabindex="-1">View event</button></section>
+                                    <section><small>Tasks · 3</small><strong>Pack lunches</strong><span>Water the plants</span><span>Call the dentist</span></section>
+                                </div>
+                            </article>
+                            <article id="custom-theme-dark-preview" class="custom-theme-preview">
+                                <span class="custom-theme-preview-mode">Dark</span>
+                                <div class="custom-theme-preview-top"><span>Tuesday, December 10</span><strong>9:41</strong></div>
+                                <div class="custom-theme-preview-grid">
+                                    <section><small>Up next · in 24 min</small><strong>Family breakfast</strong><span>10:05 AM – 10:45 AM</span><button type="button" tabindex="-1">View event</button></section>
+                                    <section><small>Tasks · 3</small><strong>Pack lunches</strong><span>Water the plants</span><span>Call the dentist</span></section>
+                                </div>
+                            </article>
+                        </div>
+                    </div>
+                    <footer class="custom-theme-footer">
+                        <button id="custom-theme-cancel" type="button" class="settings-button settings-button-secondary">Cancel</button>
+                        <button id="custom-theme-save" type="button" class="settings-button settings-button-primary">Save theme</button>
+                    </footer>
                 </section>
             </div>
         </div>

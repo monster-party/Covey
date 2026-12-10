@@ -156,17 +156,19 @@ export function mountCalendarShell(root) {
             <button id="server-update-refresh" type="button">Refresh</button>
           </div>
           <div id="surface-controls" class="surface-controls" aria-label="Surface controls">
-            <button id="setbtn" type="button" class="surface-companion surface-settings" aria-label="Settings" title="Settings">
-              <i data-i="settings" data-s="18"></i>
-            </button>
             <nav id="page-pagination" class="page-pagination" aria-label="Covey pages">
               <button type="button" class="page-pagination-target" data-page="glance" aria-label="Open Today" aria-current="page"><span></span></button>
               <button type="button" class="page-pagination-target" data-page="calendar" aria-label="Open Calendar"><span></span></button>
               <button type="button" class="page-pagination-target" data-page="tasks" aria-label="Open Tasks"><span></span></button>
             </nav>
-            <button id="addbtn" type="button" class="surface-companion surface-add" aria-label="Add event">
-              <i data-i="plus" data-s="18"></i><span>Add event</span>
-            </button>
+            <div class="surface-actions">
+              <button id="setbtn" type="button" class="surface-companion surface-settings" aria-label="Settings" title="Settings">
+                <i data-i="settings" data-s="18"></i>
+              </button>
+              <button id="addbtn" type="button" class="surface-companion surface-add" aria-label="Add event">
+                <i data-i="plus" data-s="18"></i><span>Add event</span>
+              </button>
+            </div>
           </div>
         </div>
     `;

@@ -1,6 +1,6 @@
 # Covey
 
-Covey is a minimal, family-focused calendar that brings your iCloud calendars into beautifully designed interface that can live anywhere in your home. It can run locally on a computer or server or can be added to a tablet Home Screen like an app. No third party services or subscriptions needed. 
+Covey is a minimal, family-focused calendar that brings your iCloud calendars into a beautifully designed interface that can live anywhere in your home. It can run locally on a computer or server, through the Covey Server macOS host, or as a fullscreen Android companion. No third-party services or subscriptions are needed.
 
 ## Features
 
@@ -9,13 +9,17 @@ Covey is a minimal, family-focused calendar that brings your iCloud calendars in
 - Optional reminders and dinner calendars
 - Sync status indicator with offline and retry states
 - Light and dark themes, including scheduled theme changes
-- Multiple color palettes and adjustable text size
+- Built-in and custom color themes with generated light and dark palettes
+- Adjustable text size
 - Color themes for special occasions, including an illustrated Christmas palette
 - Calendar visibility filters
 - Preferences saved in the browser
 - Minimal interface that fades secondary controls when idle
-- Time-aware Today Mode with event-start animation and optional household sounds
+- Time-aware Today view with weather, upcoming events, optional task summaries, event-start animation, and household sounds
 - Swipeable Today, Calendar, and Tasks pages with a compact floating page control
+- Local household tasks with assignment, optional due dates and times, editing, completion, and conflict-safe syncing
+- People profiles that associate family members with one or more calendars
+- Shared server-side weather location for consistent forecasts across displays
 - Optional screen wake lock for counter-mounted Android displays
 - Responsive layout for desktop and mobile devices
 - App icon, launch splash screen, and iOS Home Screen support
@@ -23,13 +27,11 @@ Covey is a minimal, family-focused calendar that brings your iCloud calendars in
 
 ## Calendars
 
-Covey comes with support for three calendars out of the box. A family calendar for all family activity, dinner calendar to track meals and reminders calendar for general family reminders.
-
-In the future we will be adding support for separate individual calendars. 
+Covey starts with family events, dinner, and reminders, and can connect additional existing iCloud calendars from Settings. People profiles can be associated with one or more calendars so events can be presented with the right household context.
 
 ## Requirements
 
-- Node.js 20.6 or newer
+- Node.js 20.19 or newer, or Node.js 22.12 or newer
 - An iCloud account
 - An Apple app-specific password
 
@@ -46,13 +48,19 @@ You will use your Apple ID email address and this generated password in Covey's 
 
 ## Installing
 
-Install via Github by downloading this package to your device or by using npm.
+Install from GitHub by cloning the repository, or install the npm package.
 
-via git clone:
-``` git clone https://github.com/vinceangeloni/Covey/ ```
+Via Git:
 
-via npm:
-``` npm install covey-calendar ```
+```sh
+git clone https://github.com/monster-party/Covey.git
+```
+
+Via npm:
+
+```sh
+npm install covey-calendar
+```
 
 ## Configuration
 
@@ -194,7 +202,10 @@ Covey is a small Node.js application:
 - `calendar-store.js` validates and persists per-install calendar configuration in `data/calendars.json`.
 - `tsdav` handles CalDAV communication with iCloud.
 - `ical.js` parses and generates iCalendar data.
-- `index.html` contains the web application UI.
+- `index.html` provides the application roots and startup shell.
+- `components/` contains the calendar, dialogs, and Settings UI modules.
+- `app.js` coordinates views, data loading, interactions, and client preferences.
+- `theme.js` defines built-in palettes and generates accessible custom themes.
 - `style.css` contains the shared stylesheet.
 
 Calendar events are read from and written to iCloud through the server. The browser does not connect directly to iCloud.
@@ -218,15 +229,16 @@ The initial task API is:
 
 Task updates, completion, reopening, and deletion require the client's last
 known task revision. A stale mutation receives `409 Conflict` and the current
-task so one household device cannot silently overwrite another. Task UI and
-recurrence are intentionally deferred until the shared data contract has been
-exercised by the server and future clients.
+task so one household device cannot silently overwrite another. Tasks can be
+created, assigned, edited, completed, and reopened from the shared Tasks page.
+Today can optionally surface the most urgent incomplete tasks while keeping the
+full list one swipe away. Recurring tasks are not yet supported.
 
 ## Privacy and local storage
 
 Covey does not provide a separate hosted account system. The iCloud credentials configured in `.env` are used by the server to access the configured calendars.
 
-Interface preferences—such as theme, text size, selected view, and calendar visibility—are stored in your browser's `localStorage`. These preferences remain local to that browser and are not uploaded to Covey.
+Interface preferences—such as built-in or custom theme, text size, selected view, Today task visibility, and calendar visibility—are stored in your browser's `localStorage`. These preferences remain local to that browser and are not uploaded to Covey. Household configuration that should follow every display, such as the weather location, is stored by Covey Server in `data/settings.json`.
 
 Your calendar data remains in iCloud, subject to Apple's account and calendar settings.
 

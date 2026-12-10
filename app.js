@@ -315,13 +315,20 @@
                 compactWeek = false,
                 keepScreenAwake = false,
                 todayViewEnabled = true,
+                todayTasksEnabled = true,
                 soundsEnabled = true,
                 todayEventChimeEnabled = true,
                 taskCompleteSoundEnabled = true,
                 todayEventChimeVolume = 55,
                 todayWeatherEnabled = true,
                 todayWeatherLocation = "",
-                todayTemperatureUnit = "F";
+                todayTemperatureUnit = "F",
+                customTheme = {
+                    name: "My theme",
+                    lightPrimary: "#4f5bd5",
+                    darkPrimary: "#8a94f0",
+                },
+                customThemeConfigured = false;
             let people = [];
             const hide = { event: false, reminder: false, dinner: false };
             try {
@@ -348,6 +355,7 @@
                 compactWeek = !!st.compactWeek;
                 keepScreenAwake = !!st.keepScreenAwake;
                 todayViewEnabled = st.todayViewEnabled !== false;
+                todayTasksEnabled = st.todayTasksEnabled !== false;
                 soundsEnabled = st.soundsEnabled !== false;
                 todayEventChimeEnabled = st.todayEventChimeEnabled !== false;
                 taskCompleteSoundEnabled = st.taskCompleteSoundEnabled !== false;
@@ -361,6 +369,20 @@
                     todayWeatherLocation = st.todayWeatherLocation.slice(0, 100);
                 if (["F", "C"].includes(st.todayTemperatureUnit))
                     todayTemperatureUnit = st.todayTemperatureUnit;
+                if (
+                    st.customTheme &&
+                    /^#[0-9a-f]{6}$/i.test(st.customTheme.lightPrimary) &&
+                    /^#[0-9a-f]{6}$/i.test(st.customTheme.darkPrimary)
+                ) {
+                    customTheme = {
+                        name: typeof st.customTheme.name === "string" && st.customTheme.name.trim()
+                            ? st.customTheme.name.trim().slice(0, 30)
+                            : "My theme",
+                        lightPrimary: st.customTheme.lightPrimary.toLowerCase(),
+                        darkPrimary: st.customTheme.darkPrimary.toLowerCase(),
+                    };
+                    customThemeConfigured = true;
+                }
             } catch (e) {}
             try {
                 const mo = localStorage.getItem("gaggle-theme");
@@ -423,6 +445,9 @@
                 setOpen = false,
                 setTab = "calendars",
                 settingsReturnFocus = null,
+                customThemeOpen = false,
+                customThemeDraft = null,
+                customThemeReturnFocus = null,
                 serverRuntimeIdentity = "";
             let householdTasks = [],
                 tasksStatus = "idle",
@@ -462,6 +487,7 @@
                             compactWeek,
                             keepScreenAwake,
                             todayViewEnabled,
+                            todayTasksEnabled,
                             soundsEnabled,
                             todayEventChimeEnabled,
                             taskCompleteSoundEnabled,
@@ -469,6 +495,7 @@
                             todayWeatherEnabled,
                             ...(demo ? { todayWeatherLocation } : {}),
                             todayTemperatureUnit,
+                            ...(customThemeConfigured ? { customTheme } : {}),
                         }),
                     );
                 } catch (e) {}
@@ -1244,6 +1271,7 @@
             }
             function renderTodaySettings() {
                 $("today-enabled").checked = todayViewEnabled;
+                $("today-tasks-enabled").checked = todayTasksEnabled;
                 $("sounds-enabled").checked = soundsEnabled;
                 $("today-event-chime").checked = todayEventChimeEnabled;
                 $("task-complete-sound").checked = taskCompleteSoundEnabled;
@@ -1260,7 +1288,6 @@
                     "aria-disabled",
                     String(!soundsEnabled),
                 );
-                $("today-preview").disabled = !todayViewEnabled;
                 document.querySelectorAll("[data-ambient-preview]").forEach((button) => {
                     button.disabled = !todayViewEnabled;
                     button.classList.toggle("opacity-50", !todayViewEnabled);
@@ -2033,7 +2060,7 @@
                 dayStack.append(rail);
                 const relevantTasks = selectGlanceTasks(householdTasks);
                 const openTaskCount = householdTasks.filter((task) => task.status !== "completed").length;
-                if (relevantTasks.length) {
+                if (todayTasksEnabled && relevantTasks.length) {
                     const taskModule = el("button", "ambient-task-module");
                     taskModule.type = "button";
                     taskModule.setAttribute("aria-label", `Open Tasks, ${openTaskCount} remaining`);
@@ -3631,6 +3658,69 @@
                 renderPeopleAdmin();
                 renderCalendarPage();
             }
+            function setCustomThemePreview(element, colors) {
+                element.style.setProperty("--preview-bg", colors.bg);
+                element.style.setProperty("--preview-card", colors.card);
+                element.style.setProperty("--preview-ink", colors.ink);
+                element.style.setProperty("--preview-mute", colors.mute);
+                element.style.setProperty("--preview-line", colors.line);
+                element.style.setProperty("--preview-accent", colors.accent);
+                element.style.setProperty("--preview-on", colors.on);
+            }
+            function renderCustomThemeEditor() {
+                if (!customThemeDraft) return;
+                $("custom-theme-light").value = customThemeDraft.lightPrimary;
+                $("custom-theme-dark").value = customThemeDraft.darkPrimary;
+                $("custom-theme-name").value = customThemeDraft.name;
+                $("custom-theme-light-value").textContent = customThemeDraft.lightPrimary.toUpperCase();
+                $("custom-theme-dark-value").textContent = customThemeDraft.darkPrimary.toUpperCase();
+                const palette = GT.createCustomTheme(
+                    customThemeDraft.lightPrimary,
+                    customThemeDraft.darkPrimary,
+                    customThemeDraft.name,
+                );
+                setCustomThemePreview($("custom-theme-light-preview"), palette.light);
+                setCustomThemePreview($("custom-theme-dark-preview"), palette.dark);
+            }
+            function openCustomThemeEditor(returnFocus) {
+                customThemeReturnFocus = returnFocus || document.activeElement;
+                customThemeDraft = { ...customTheme };
+                customThemeOpen = true;
+                $("custom-theme-modal").hidden = false;
+                $("settings-dialog").inert = true;
+                renderCustomThemeEditor();
+                requestAnimationFrame(() => $("custom-theme-light").focus());
+            }
+            function closeCustomThemeEditor({ restoreFocus = true } = {}) {
+                const target = customThemeReturnFocus;
+                customThemeOpen = false;
+                customThemeDraft = null;
+                customThemeReturnFocus = null;
+                $("custom-theme-modal").hidden = true;
+                $("settings-dialog").inert = false;
+                if (restoreFocus)
+                    requestAnimationFrame(() => target?.isConnected && target.focus());
+            }
+            function saveCustomTheme() {
+                customTheme = {
+                    ...customThemeDraft,
+                    name: customThemeDraft.name.trim() || "My theme",
+                };
+                customThemeConfigured = true;
+                GT.T.custom = GT.createCustomTheme(
+                    customTheme.lightPrimary,
+                    customTheme.darkPrimary,
+                    customTheme.name,
+                );
+                pal = "custom";
+                saveSet();
+                paint();
+                closeCustomThemeEditor({ restoreFocus: false });
+                render();
+                requestAnimationFrame(() =>
+                    document.querySelector('[data-theme-key="custom"]')?.focus(),
+                );
+            }
             function renderTheme() {
                 const ts = $("textsizes");
                 ts.innerHTML = "";
@@ -3659,7 +3749,7 @@
                 const md = eff(),
                     tb = $("themes");
                 tb.innerHTML = "";
-                Object.entries(GT.T).forEach(([k, t]) => {
+                Object.entries(GT.T).filter(([k]) => k !== "custom").forEach(([k, t]) => {
                     const c = t[md];
                     const b = el(
                         "button",
@@ -3686,6 +3776,42 @@
                     };
                     tb.append(b);
                 });
+                const customPalette = customThemeConfigured
+                    ? GT.createCustomTheme(
+                          customTheme.lightPrimary,
+                          customTheme.darkPrimary,
+                          customTheme.name,
+                      )
+                    : null;
+                const customButton = el(
+                    "button",
+                    "appearance-theme-choice is-custom flex flex-col gap-1.5",
+                );
+                customButton.type = "button";
+                customButton.dataset.themeKey = "custom";
+                customButton.setAttribute("aria-pressed", pal === "custom" ? "true" : "false");
+                customButton.setAttribute(
+                    "aria-label",
+                    customThemeConfigured
+                        ? `Edit ${customTheme.name} theme`
+                        : "Add custom theme",
+                );
+                const customSwatch = el("span", "appearance-theme-swatch flex w-full");
+                if (customPalette) {
+                    const colors = customPalette[md];
+                    customSwatch.style.borderColor = colors.line;
+                    [colors.bg, colors.card, colors.line, colors.accent, colors.ink].forEach((color) => {
+                        const segment = el("span", "flex-1");
+                        segment.style.background = color;
+                        customSwatch.append(segment);
+                    });
+                } else customSwatch.innerHTML = ic("plus", 18);
+                customButton.append(
+                    customSwatch,
+                    el("span", null, customThemeConfigured ? customTheme.name : "Add custom"),
+                );
+                customButton.onclick = () => openCustomThemeEditor(customButton);
+                tb.append(customButton);
                 $("autosw").checked = auto;
                 $("darkmode").checked = eff() === "dark";
                 $("autotimes").style.opacity = auto ? "1" : ".5";
@@ -4061,7 +4187,9 @@
             };
             document.addEventListener("keydown", (e) => {
                 if (e.key !== "Escape") return;
-                if (activePage === "glance" && todayWeatherPanelOpen) {
+                if (customThemeOpen) {
+                    closeCustomThemeEditor();
+                } else if (activePage === "glance" && todayWeatherPanelOpen) {
                     navigateAmbientWeather(false);
                     return;
                 }
@@ -4113,6 +4241,23 @@
                     paint();
                 }
             };
+            ["light", "dark"].forEach((mode) => {
+                $("custom-theme-" + mode).oninput = (event) => {
+                    if (!customThemeDraft) return;
+                    customThemeDraft[mode + "Primary"] = event.target.value.toLowerCase();
+                    renderCustomThemeEditor();
+                };
+            });
+            $("custom-theme-name").oninput = (event) => {
+                if (!customThemeDraft) return;
+                customThemeDraft.name = event.target.value.slice(0, 30);
+            };
+            $("custom-theme-close").onclick = () => closeCustomThemeEditor();
+            $("custom-theme-cancel").onclick = () => closeCustomThemeEditor();
+            $("custom-theme-save").onclick = saveCustomTheme;
+            $("custom-theme-modal").onclick = (event) => {
+                if (event.target === $("custom-theme-modal")) closeCustomThemeEditor();
+            };
             $("setbtn").onclick = () => openGlobalSettings($("setbtn"));
             $("server-update-refresh").onclick = () => window.location.reload();
             $("server-settings-save").onclick = () => {
@@ -4160,6 +4305,11 @@
                 renderTodaySettings();
                 if (todayViewEnabled) checkTodayView();
             };
+            $("today-tasks-enabled").onchange = (event) => {
+                todayTasksEnabled = event.target.checked;
+                saveSet();
+                renderTodayOverlay(true);
+            };
             $("sounds-enabled").onchange = (event) => {
                 soundsEnabled = event.target.checked;
                 saveSet();
@@ -4182,9 +4332,6 @@
             $("today-chime-volume").onchange = () => saveSet();
             $("today-chime-preview").onclick = playEventStartChime;
             $("task-complete-preview").onclick = playTaskCompleteSound;
-            $("today-preview").onclick = () => {
-                openTodayOverlay(ambientPeriod(new Date()), true);
-            };
             document.querySelectorAll("[data-ambient-preview]").forEach((button) => {
                 button.onclick = () =>
                     openTodayOverlay(button.dataset.ambientPreview, true);
@@ -4269,6 +4416,7 @@
                 renderTodayOverlay(true);
             };
             $("sclose").onclick = () => {
+                if (customThemeOpen) closeCustomThemeEditor({ restoreFocus: false });
                 setOpen = false;
                 calendarFormOpen = false;
                 personFormOpen = false;
@@ -4278,6 +4426,7 @@
             };
             $("settings").onclick = (e) => {
                 if (e.target === $("settings")) {
+                    if (customThemeOpen) closeCustomThemeEditor({ restoreFocus: false });
                     setOpen = false;
                     calendarFormOpen = false;
                     personFormOpen = false;
