@@ -3207,10 +3207,15 @@
                     notes = $("server-release-notes"),
                     status = $("server-release-status"),
                     apply = $("server-release-apply"),
+                    download = $("server-release-download"),
+                    guidance = $("server-release-guidance"),
                     view = $("server-release-view"),
+                    actions = $("server-release-actions"),
                     check = $("server-release-check");
                 if (!title) return;
                 check.disabled = serverReleaseLoading;
+                check.hidden = !!serverReleaseStatus?.updateAvailable;
+                actions.hidden = !serverReleaseStatus?.updateAvailable;
                 if (serverReleaseLoading && !serverReleaseStatus) {
                     title.textContent = "Checking for updates…";
                     version.textContent = "";
@@ -3232,7 +3237,15 @@
                 notes.textContent = release.releaseNotes || "No release notes were provided.";
                 status.textContent = release.applyMessage || release.error || "";
                 view.href = release.releaseUrl || "https://github.com/monster-party/Covey/releases";
-                view.textContent = release.updateAvailable ? "View release" : "Release history";
+                view.textContent = "View release";
+                const manualUpdate = release.updateAvailable && release.updateMode !== "managed";
+                download.hidden = !manualUpdate;
+                download.href = view.href;
+                guidance.textContent = manualUpdate
+                    ? "This server is installed manually. Download the release and update it using the same method you used to install Covey."
+                    : release.updateAvailable
+                      ? "Install the update here, then restart Covey Server to activate it."
+                      : "";
                 apply.hidden =
                     !release.updateAvailable ||
                     release.updateMode !== "managed" ||
@@ -4492,6 +4505,13 @@
                 }
             };
             $("server-release-check").onclick = () => loadServerRelease(true);
+            ["server-release-view", "server-release-download"].forEach((id) => {
+                $(id).onclick = (event) => {
+                    if (!window.CoveyNative?.openReleaseUrl) return;
+                    event.preventDefault();
+                    window.CoveyNative.openReleaseUrl($(id).href);
+                };
+            });
             $("server-release-apply").onclick = async () => {
                 const button = $("server-release-apply"),
                     message = $("server-release-status");

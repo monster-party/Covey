@@ -2,9 +2,11 @@ package app.covey.display;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.nsd.NsdManager;
+import android.net.Uri;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
@@ -139,6 +141,14 @@ public final class MainActivity extends Activity {
     }
 
     private final class CoveyBridge {
+        @JavascriptInterface
+        public void openReleaseUrl(String value) {
+            Uri uri = Uri.parse(value == null ? "" : value);
+            if (!"https".equals(uri.getScheme()) || !"github.com".equals(uri.getHost()) ||
+                uri.getPath() == null || !uri.getPath().startsWith("/monster-party/Covey/releases")) return;
+            runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW, uri)));
+        }
+
         @JavascriptInterface
         public String getServerConfig() {
             String value = preferences.getString(SERVER_URL, pendingUrl == null ? "" : pendingUrl);

@@ -1,6 +1,6 @@
 {
   "name": "covey-calendar",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "private": false,
   "type": "module",
   "scripts": {

@@ -130,9 +130,13 @@ html, body {
 .server-update-toast-copy { display:grid; min-width:0; flex:1; gap:.15rem; }
 .server-update-toast-copy strong { font-size:.9rem; font-weight:500; }
 .server-update-toast-copy small { overflow:hidden; color:var(--ambient-quiet,var(--mute)); font-size:.75rem; text-overflow:ellipsis; white-space:nowrap; }
-.server-update-toast button { min-height:2.5rem; border-radius:.75rem; padding:0 1rem; background:var(--ambient-accent,var(--accent)); color:var(--ambient-accent-on,var(--on)); font-size:.85rem; font-weight:500; }
+.server-update-toast button { min-height:2.5rem; border-radius:.75rem; padding:0 1rem; background:var(--ambient-accent,var(--accent)); color:var(--ambient-accent-on,var(--on)); font-size:.85rem; font-weight:500; transition:background-color 160ms ease,border-color 160ms ease,box-shadow 160ms ease,color 160ms ease; }
 .server-update-toast-actions { display:flex; align-items:center; gap:.35rem; }
 .server-update-toast .server-update-toast-dismiss { display:grid; width:2.5rem; padding:0; place-items:center; border:1px solid var(--ambient-control-line,var(--line)); background:transparent; color:var(--ambient-ink,var(--ink)); }
+@media (hover:hover) {
+  .server-update-toast button:not(.server-update-toast-dismiss):hover { background:color-mix(in srgb,var(--ambient-accent,var(--accent)) 84%,var(--ambient-ink,var(--ink))); box-shadow:0 2px 8px color-mix(in srgb,var(--ambient-accent,var(--accent)) 20%,transparent); }
+  .server-update-toast .server-update-toast-dismiss:hover { border-color:color-mix(in srgb,var(--ambient-control-line,var(--line)) 58%,var(--ambient-ink,var(--ink))); background:color-mix(in srgb,var(--ambient-surface,var(--card)) 88%,var(--ambient-ink,var(--ink))); }
+}
 @keyframes server-update-toast-in { from { opacity:0; transform:translate(-50%,.75rem) scale(.98); } to { opacity:1; transform:translate(-50%,0) scale(1); } }
 .surface-companion,.page-pagination { height:48px; border:0; border-radius:999px; background:color-mix(in srgb,var(--ambient-surface-strong) 78%,transparent); color:var(--ambient-ink); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ambient-control-line) 88%,transparent),0 8px 25px color-mix(in srgb,var(--ambient-shadow) 38%,transparent); backdrop-filter:blur(24px) saturate(120%); pointer-events:auto; }
 .surface-companion { display:flex; align-items:center; justify-content:center; gap:.5rem; font-size:.875rem; font-weight:500; }
@@ -758,7 +762,7 @@ textarea:disabled {
 .server-release-details[hidden] { display:none; }
 .server-release-notes { max-height:9rem; margin:0; overflow:auto; color:var(--mute); font-size:.8rem; line-height:1.55; white-space:pre-wrap; }
 .server-release-actions { display:flex; align-items:center; justify-content:flex-end; gap:.5rem; }
-.server-release-actions a { text-decoration:none; }
+.server-release-actions[hidden],.server-release-actions [hidden] { display:none; }
 
 @media (max-width:640px) {
   .server-settings-fields { grid-template-columns:minmax(0,1fr); }
@@ -863,11 +867,18 @@ textarea:disabled {
 .settings-group-message { margin: 0 0.9rem 0.75rem; }
 .settings-button:disabled { opacity: 0.5; }
 .settings-actions { display: flex; flex-shrink: 0; align-items: center; gap: 0.75rem; }
-.settings-button { min-width: auto !important; height: var(--settings-control-height); min-height: var(--settings-control-height); border-radius: 0.65rem; padding: 0 1rem; font-size: 0.875rem; font-weight: 500; line-height: 1.1; }
-.settings-button-primary { border: 1px solid var(--accent); background: var(--accent); color: var(--on); }
-.settings-button-secondary { border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.settings-button { display:inline-flex; min-width: auto !important; height: var(--settings-control-height); min-height: var(--settings-control-height); align-items:center; justify-content:center; border-radius: 0.65rem; padding: 0 1rem; font-size: 0.875rem; font-weight: 500; line-height: 1.1; text-align:center; text-decoration:none; transition:background-color 160ms ease,border-color 160ms ease,box-shadow 160ms ease,color 160ms ease; }
+.settings-button[hidden] { display:none; }
+.settings-button-primary,.task-create-button { border: 1px solid var(--accent); background: var(--accent); color: var(--on); }
+.settings-button-secondary,.task-schedule-add,.task-assignee-option { border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 .settings-button-quiet { border: 1px solid transparent; background: transparent; color: var(--accent); padding-inline: 0.25rem; }
 .settings-icon-button { width: 44px; height: 44px; border-radius: 0.65rem; background: transparent; }
+@media (hover:hover) {
+  :is(.settings-button-primary,.task-create-button):hover:not(:disabled) { background:color-mix(in srgb,var(--accent) 84%,var(--ink)); border-color:color-mix(in srgb,var(--accent) 84%,var(--ink)); box-shadow:0 2px 8px color-mix(in srgb,var(--accent) 20%,transparent); }
+  :is(.settings-button-secondary,.task-schedule-add,.task-assignee-option,.appearance-theme-choice):hover:not(:disabled) { border-color:color-mix(in srgb,var(--line) 58%,var(--ink)); }
+  .settings-button-quiet:hover:not(:disabled),.settings-icon-button:hover:not(:disabled) { background:color-mix(in srgb,var(--accent) 10%,var(--card)); }
+  .settings-button-danger:hover:not(:disabled) { background:color-mix(in srgb,var(--danger-surface) 84%,var(--danger)); border-color:var(--danger); }
+}
 .settings-field,
 .settings-select,
 .settings-disclosure {
@@ -1693,7 +1704,6 @@ body.chrome-idle-settled #topbar {
 .task-composer-schedule { display:grid; gap:.75rem; }
 .task-schedule-actions { display:flex; flex-wrap:wrap; gap:.6rem; }
 .task-schedule-add { display:inline-flex; min-height:44px; align-items:center; gap:.45rem; border:1px solid var(--line); border-radius:999px; padding:0 1rem; background:var(--control-surface); color:var(--ink); font:inherit; font-weight:500; }
-.task-schedule-add:hover,.task-schedule-add:focus-visible { border-color:var(--accent); color:var(--accent); outline:none; }
 .task-schedule-field { position:relative; min-width:0; }
 .task-schedule-field[hidden] { display:none; }
 .task-schedule-field label { margin:0; }
@@ -1710,7 +1720,7 @@ body.chrome-idle-settled #topbar {
 .task-assignee-empty { margin:.25rem 0; color:var(--mute); font-size:.9rem; }
 .task-composer-actions { display:flex; justify-content:flex-end; gap:.75rem; }
 .task-create-button { min-height:48px; border-radius:.75rem; padding:0 1rem; font-weight:500; }
-.task-create-button { flex:1; border:0; background:var(--accent); color:var(--on); }
+.task-create-button { flex:1; }
 .task-create-button:disabled { cursor:wait; opacity:.62; }
 .task-create-status { min-height:1rem; margin:-.45rem 0 0; color:var(--accent); font-size:.78rem; }
 
