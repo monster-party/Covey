@@ -772,8 +772,6 @@ textarea:disabled {
 .server-update-summary { align-items:center; }
 .server-release-details { display:grid; gap:.75rem; padding:.85rem 1rem 1rem; }
 .server-release-details[hidden] { display:none; }
-.server-release-key { display:grid; max-width:24rem; gap:.4rem; }
-.server-release-key[hidden] { display:none; }
 .server-release-notes { max-height:9rem; margin:0; overflow:auto; color:var(--mute); font-size:.8rem; line-height:1.55; white-space:pre-wrap; }
 .server-release-actions { display:flex; align-items:center; justify-content:flex-end; gap:.5rem; }
 .server-release-actions[hidden],.server-release-actions [hidden] { display:none; }

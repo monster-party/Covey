@@ -156,15 +156,11 @@ Restart the service after the updater finishes. Windows,
 npm, source checkouts, and the macOS app show the release link instead of
 guessing how the administrator wants them updated.
 
-Covey generates an update key on first start and stores it as `.update-key` in
-`COVEY_DATA_DIR` with owner-only file permissions. Existing installations that
-already set `COVEY_UPDATE_TOKEN` keep using that value; Covey copies it to the
-private key file on startup so the env entry can later be removed. To retrieve
-the key on the server, run `covey-server --show-update-key` with the same `COVEY_DATA_DIR`
-and operating-system account as the service. Enter it in Settings when applying
-an update; the browser does not save it. Use HTTPS if displays reach Covey over
-a network, because HTTP does not protect the key in transit. Run the service as
-a dedicated, unprivileged account rather than root.
+On managed installations, **Update Covey** in Settings starts the server-side
+updater directly. Anyone who can access Covey can start an update, so expose the
+server only on a trusted network. The update request is limited to the Covey UI;
+it cannot be submitted by a cross-site form. Run the service as a dedicated,
+unprivileged account rather than root.
 
 Standalone Linux and macOS artifacts automatically provide the update command
 when their data directory is outside the installation. Other deployments can
@@ -181,7 +177,7 @@ Environment=COVEY_UPDATE_COMMAND=/usr/local/bin/deploy-covey
 ```
 
 The release API is `GET /api/updates`; adding `?refresh=1` bypasses its 15-minute
-cache. `POST /api/updates/apply` requires the server update key and a managed
+cache. `POST /api/updates/apply` requires a same-origin UI request and a managed
 update command. Without a managed command, the UI offers the manual release download.
 Draft and prerelease GitHub releases are ignored.
 

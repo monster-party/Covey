@@ -392,10 +392,6 @@ export function mountSettingsDialog(root) {
                                 </div>
                                 <div id="server-release-details" class="server-release-details" hidden>
                                     <p id="server-release-notes" class="server-release-notes"></p>
-                                    <label id="server-release-key-wrap" class="server-release-key" for="server-release-key" hidden>
-                                        <span class="settings-setting-label">Update key</span>
-                                        <input id="server-release-key" type="password" class="settings-field" autocomplete="off" spellcheck="false" placeholder="Enter the server update key" />
-                                    </label>
                                     <p id="server-release-status" role="status" aria-live="polite" class="settings-group-message text-xs text-mute"></p>
                                     <p id="server-release-guidance" class="settings-setting-description"></p>
                                 </div>
