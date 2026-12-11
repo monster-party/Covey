@@ -70,3 +70,31 @@ test('exposes event descriptions as notes for person matching', () => {
   assert.equal(event.notes, "Ask Stan's sister about pickup");
   assert.equal(event.location, 'School parking lot');
 });
+
+test('replaces a recurring occurrence moved to another day', () => {
+  const data = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'BEGIN:VEVENT',
+    'UID:luca-karate',
+    'DTSTAMP:20261201T120000Z',
+    'SUMMARY:Luca Karate',
+    'DTSTART:20261202T170000',
+    'DTEND:20261202T180000',
+    'RRULE:FREQ=WEEKLY;COUNT=3',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:luca-karate',
+    'DTSTAMP:20261201T120000Z',
+    'RECURRENCE-ID:20261209T170000',
+    'SUMMARY:Luca Karate',
+    'DTSTART:20261211T170000',
+    'DTEND:20261211T180000',
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+  const events = parseEvents({ data, url: 'karate.ics', etag: 'test' }, '2026-12-01', '2026-12-31');
+  assert.deepEqual(events.map((event) => event.d).sort(), ['2026-12-02', '2026-12-11', '2026-12-16']);
+  assert.equal(events.find((event) => event.d === '2026-12-11').tm, '17:00');
+});

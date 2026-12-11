@@ -56,10 +56,27 @@ export function parseEvents(obj, from, to) {
       try { ICAL.TimezoneService.register(tz); } catch {}
     }
   } catch { return out; }
-  for (const vevent of comp.getAllSubcomponents('vevent')) {
+  const components = comp.getAllSubcomponents('vevent');
+  // iCloud keeps a moved instance beside its recurring parent as a VEVENT
+  // with RECURRENCE-ID. That ID names the original slot, while DTSTART is
+  // the new slot. Suppress the original and display the moved instance.
+  const occurrenceKey = (time) => {
+    const value = fields(time);
+    return `${value.d}T${value.tm}`;
+  };
+  const exceptionKeys = new Map();
+  for (const component of components) {
+    const recurrenceId = component.getFirstPropertyValue('recurrence-id');
+    if (!recurrenceId) continue;
+    try {
+      const uid = String(component.getFirstPropertyValue('uid') || '');
+      if (!exceptionKeys.has(uid)) exceptionKeys.set(uid, new Set());
+      exceptionKeys.get(uid).add(occurrenceKey(recurrenceId));
+    } catch {}
+  }
+  for (const vevent of components) {
     try {
       const ev = new ICAL.Event(vevent);
-      if (ev.isRecurrenceException()) continue;
       const categories = vevent
         .getFirstProperty('categories')
         ?.getValues()
@@ -80,12 +97,20 @@ export function parseEvents(obj, from, to) {
         personId: legacyPersonId,
         personIds: storedPersonIds.length ? storedPersonIds : legacyPersonId ? [legacyPersonId] : [],
       };
+      if (ev.isRecurrenceException()) {
+        if (String(vevent.getFirstPropertyValue('status') || '').toUpperCase() === 'CANCELLED') continue;
+        const f = fields(ev.startDate);
+        if (f.d >= from && f.d <= to) {
+          out.push({ ...base, id: `${obj.url}#${occurrenceKey(vevent.getFirstPropertyValue('recurrence-id'))}`, rec: true, ...f, te: f.tm ? endOf(ev.endDate, f) : '' });
+        }
+        continue;
+      }
       if (ev.isRecurring()) {
         const it = ev.iterator();
         for (let n, i = 0; (n = it.next()) && i < 1000; i++) {
           const f = fields(n);
           if (f.d > to) break;
-          if (f.d >= from) {
+          if (f.d >= from && !exceptionKeys.get(String(vevent.getFirstPropertyValue('uid') || ''))?.has(occurrenceKey(n))) {
             let te = '';
             if (f.tm) { try { const e = n.clone(); e.addDuration(ev.duration); te = endOf(e, f); } catch {} }
             out.push({ ...base, id: `${obj.url}#${f.d}`, rec: true, ...f, te });
