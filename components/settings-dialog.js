@@ -384,14 +384,20 @@ export function mountSettingsDialog(root) {
                                         <span id="server-release-version" class="settings-setting-description"></span>
                                     </span>
                                     <button id="server-release-check" type="button" class="settings-button settings-button-secondary">Check again</button>
+                                    <div id="server-release-actions" class="server-release-actions" hidden>
+                                        <a id="server-release-view" class="settings-button settings-button-secondary" target="_blank" rel="noopener noreferrer">View release</a>
+                                        <a id="server-release-download" class="settings-button settings-button-primary" target="_blank" rel="noopener noreferrer" hidden>Download update</a>
+                                        <button id="server-release-apply" type="button" class="settings-button settings-button-primary" hidden>Update Covey</button>
+                                    </div>
                                 </div>
                                 <div id="server-release-details" class="server-release-details" hidden>
                                     <p id="server-release-notes" class="server-release-notes"></p>
+                                    <label id="server-release-key-wrap" class="server-release-key" for="server-release-key" hidden>
+                                        <span class="settings-setting-label">Update key</span>
+                                        <input id="server-release-key" type="password" class="settings-field" autocomplete="off" spellcheck="false" placeholder="Enter the server update key" />
+                                    </label>
                                     <p id="server-release-status" role="status" aria-live="polite" class="settings-group-message text-xs text-mute"></p>
-                                    <div class="server-release-actions">
-                                        <a id="server-release-view" class="settings-button settings-button-secondary" target="_blank" rel="noopener noreferrer">View release</a>
-                                        <button id="server-release-apply" type="button" class="settings-button settings-button-primary" hidden>Update Covey</button>
-                                    </div>
+                                    <p id="server-release-guidance" class="settings-setting-description"></p>
                                 </div>
                             </div>
                         </section>

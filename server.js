@@ -16,6 +16,7 @@ import { loadHouseholdSettings, saveHouseholdSettings } from './household-settin
 import { resolveRuntimeOptions } from './runtime-config.js';
 import { createTaskRepository, TaskStoreError } from './task-store.js';
 import { createReleaseUpdateService, ReleaseUpdateError } from './release-updates.js';
+import { ensureUpdateToken } from './update-auth.js';
 
 const moduleDirectory = process.env.COVEY_RUNTIME_ROOT
   ? path.resolve(process.env.COVEY_RUNTIME_ROOT)
@@ -29,6 +30,7 @@ export function createCoveyRuntime({
   davClientFactory = createDAVClient,
   version = null,
   releaseUpdates = null,
+  updateToken = '',
   logger = console,
   statusOutput = process.stdout,
 } = {}) {
@@ -171,6 +173,12 @@ app.get('/api/updates', async (req, res) => {
 });
 app.post('/api/updates/apply', async (req, res) => {
   if (!releaseUpdates) return res.status(503).json({ error: 'Software updates are unavailable.' });
+  const providedToken = req.get('x-covey-update-token') || '';
+  const expected = crypto.createHash('sha256').update(updateToken).digest();
+  const provided = crypto.createHash('sha256').update(providedToken).digest();
+  if (!updateToken || !providedToken || !crypto.timingSafeEqual(expected, provided)) {
+    return res.status(403).json({ error: 'A valid server update key is required.' });
+  }
   try {
     res.status(202).json(await releaseUpdates.apply(req.body?.version));
   } catch (error) {
@@ -599,6 +607,7 @@ return {
 
 export async function startCoveyFromEnvironment(env = process.env, runtimeOverrides = {}) {
   const options = resolveRuntimeOptions({ env, rootDirectory: moduleDirectory });
+  const updateToken = ensureUpdateToken(options.dataDirectory, env.COVEY_UPDATE_TOKEN || '');
   const metadataPath = ['package.json', 'manifest.json']
     .map((name) => path.join(moduleDirectory, name))
     .find((candidate) => fs.existsSync(candidate));
@@ -608,12 +617,13 @@ export async function startCoveyFromEnvironment(env = process.env, runtimeOverri
   const releaseUpdates = runtimeOverrides.releaseUpdates || createReleaseUpdateService({
     currentVersion: packageVersion,
     repository: env.COVEY_RELEASE_REPOSITORY || 'monster-party/Covey',
-    updateCommand: env.COVEY_UPDATE_COMMAND || '',
+    updateCommand: updateToken ? env.COVEY_UPDATE_COMMAND || '' : '',
   });
   const runtime = createCoveyRuntime({
     ...options,
     version: packageVersion,
     releaseUpdates,
+    updateToken,
     ...runtimeOverrides,
   });
   await runtime.start({ port: options.port, host: options.host });

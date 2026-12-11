@@ -1129,10 +1129,10 @@
             }
             // All server-backed event operations go through this small JSON API
             // wrapper so errors are surfaced consistently in the UI.
-            async function api(method, url, body) {
+            async function api(method, url, body, extraHeaders = {}) {
                 const r = await fetch(url, {
                     method,
-                    headers: body ? { "Content-Type": "application/json" } : {},
+                    headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...extraHeaders },
                     body: body ? JSON.stringify(body) : undefined,
                 });
                 let j = null;
@@ -2985,6 +2985,7 @@
                 }
                 $("settings").classList.toggle("hidden", !setOpen);
                 $("settings").classList.toggle("flex", setOpen);
+                if (!setOpen) $("server-release-key").value = "";
                 if (setOpen) {
                     const db = $("daybtns");
                     db.innerHTML = "";
@@ -3207,10 +3208,16 @@
                     notes = $("server-release-notes"),
                     status = $("server-release-status"),
                     apply = $("server-release-apply"),
+                    download = $("server-release-download"),
+                    guidance = $("server-release-guidance"),
+                    keyWrap = $("server-release-key-wrap"),
                     view = $("server-release-view"),
+                    actions = $("server-release-actions"),
                     check = $("server-release-check");
                 if (!title) return;
                 check.disabled = serverReleaseLoading;
+                check.hidden = !!serverReleaseStatus?.updateAvailable;
+                actions.hidden = !serverReleaseStatus?.updateAvailable;
                 if (serverReleaseLoading && !serverReleaseStatus) {
                     title.textContent = "Checking for updates…";
                     version.textContent = "";
@@ -3232,7 +3239,16 @@
                 notes.textContent = release.releaseNotes || "No release notes were provided.";
                 status.textContent = release.applyMessage || release.error || "";
                 view.href = release.releaseUrl || "https://github.com/monster-party/Covey/releases";
-                view.textContent = release.updateAvailable ? "View release" : "Release history";
+                view.textContent = "View release";
+                const manualUpdate = release.updateAvailable && release.updateMode !== "managed";
+                download.hidden = !manualUpdate;
+                download.href = view.href;
+                keyWrap.hidden = !release.updateAvailable || release.updateMode !== "managed" || !!release.applied;
+                guidance.textContent = manualUpdate
+                    ? "This server is installed manually. Download the release and update it using the same method you used to install Covey."
+                    : release.updateAvailable
+                      ? "Install the update here, then restart Covey Server to activate it."
+                      : "";
                 apply.hidden =
                     !release.updateAvailable ||
                     release.updateMode !== "managed" ||
@@ -4492,15 +4508,30 @@
                 }
             };
             $("server-release-check").onclick = () => loadServerRelease(true);
+            ["server-release-view", "server-release-download"].forEach((id) => {
+                $(id).onclick = (event) => {
+                    if (!window.CoveyNative?.openReleaseUrl) return;
+                    event.preventDefault();
+                    window.CoveyNative.openReleaseUrl($(id).href);
+                };
+            });
             $("server-release-apply").onclick = async () => {
                 const button = $("server-release-apply"),
-                    message = $("server-release-status");
+                    message = $("server-release-status"),
+                    keyField = $("server-release-key");
+                const updateKey = keyField.value;
+                if (!updateKey) {
+                    message.textContent = "Enter the server update key to continue.";
+                    keyField.focus();
+                    return;
+                }
+                keyField.value = "";
                 button.disabled = true;
                 message.textContent = "Starting the update…";
                 try {
                     const result = await api("POST", "/api/updates/apply", {
                         version: serverReleaseStatus.latestVersion,
-                    });
+                    }, { "X-Covey-Update-Token": updateKey });
                     serverReleaseStatus = {
                         ...serverReleaseStatus,
                         applying: false,

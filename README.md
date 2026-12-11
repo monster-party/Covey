@@ -156,8 +156,19 @@ Restart the service after the updater finishes. Windows,
 npm, source checkouts, and the macOS app show the release link instead of
 guessing how the administrator wants them updated.
 
-Administrators can enable Covey's **Update Covey** button for any deployment by
-setting `COVEY_UPDATE_COMMAND` to a trusted local deployment command. Covey runs
+Covey generates an update key on first start and stores it as `.update-key` in
+`COVEY_DATA_DIR` with owner-only file permissions. Existing installations that
+already set `COVEY_UPDATE_TOKEN` keep using that value; Covey copies it to the
+private key file on startup so the env entry can later be removed. To retrieve
+the key on the server, run `covey-server --show-update-key` with the same `COVEY_DATA_DIR`
+and operating-system account as the service. Enter it in Settings when applying
+an update; the browser does not save it. Use HTTPS if displays reach Covey over
+a network, because HTTP does not protect the key in transit. Run the service as
+a dedicated, unprivileged account rather than root.
+
+Standalone Linux and macOS artifacts automatically provide the update command
+when their data directory is outside the installation. Other deployments can
+also set `COVEY_UPDATE_COMMAND` to a trusted local deployment command. Covey runs
 that command with `COVEY_CURRENT_VERSION`, `COVEY_TARGET_VERSION`,
 `COVEY_RELEASE_TAG`, and `COVEY_RELEASE_URL` in its environment. The command is server configuration and
 is never returned to browser clients. For systemd, keep household data in a
@@ -165,12 +176,23 @@ separate directory and restart the unit after the update command succeeds:
 
 ```ini
 Environment=COVEY_DATA_DIR=/home/covey/covey-data
+EnvironmentFile=/home/covey/covey-server.env
 Environment=COVEY_UPDATE_COMMAND=/usr/local/bin/deploy-covey
 ```
 
 The release API is `GET /api/updates`; adding `?refresh=1` bypasses its 15-minute
-cache. `POST /api/updates/apply` is available only when a managed update command
-is configured. Draft and prerelease GitHub releases are ignored.
+cache. `POST /api/updates/apply` requires the server update key and a managed
+update command. Without a managed command, the UI offers the manual release download.
+Draft and prerelease GitHub releases are ignored.
+
+## UI component lab
+
+During UI development, `npm run dev` serves a component gallery at
+`/dev/ui-lab.html`. It uses Covey's production CSS and theme tokens to inspect
+buttons, inputs, selectors, settings rows, panes, and modal actions in every
+built-in palette, in light or dark mode, and at all four Settings text sizes.
+The gallery is not included in the
+production web or server artifact build.
 
 ## Building the macOS host
 

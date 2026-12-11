@@ -17,7 +17,7 @@ export function mountEventDialogs(root) {
                     <h2 id="sd" class="text-lg font-medium"></h2>
                     <button
                         id="close"
-                        class="w-9 h-9 grid place-items-center text-mute"
+                        class="settings-icon-button grid place-items-center text-mute"
                         aria-label="Close"
                     >
                         <i data-i="x"></i>
@@ -42,7 +42,7 @@ export function mountEventDialogs(root) {
                     </label>
                     <input
                         id="title"
-                        class="col-span-2 bg-bg border border-line rounded-lg p-2 min-w-0"
+                        class="settings-field col-span-2 min-w-0"
                         placeholder="Add an event"
                         maxlength="80"
                     />
@@ -79,7 +79,7 @@ export function mountEventDialogs(root) {
                     <button
                         id="go"
                         aria-busy="false"
-                        class="col-span-2 flex w-full items-center justify-center gap-2 rounded-lg bg-accent py-2.5 font-medium text-on disabled:cursor-wait disabled:opacity-60"
+                        class="settings-button settings-button-primary col-span-2 w-full gap-2 disabled:cursor-wait disabled:opacity-60"
                     >
                         <span id="go-label">Add</span>
                         <span
@@ -134,14 +134,14 @@ export function mountEventDialogs(root) {
                     <button
                         id="task-composer-close"
                         type="button"
-                        class="w-9 h-9 grid place-items-center text-mute shrink-0"
+                        class="settings-icon-button grid place-items-center text-mute shrink-0"
                         aria-label="Close task composer"
                     ><i data-i="x"></i></button>
                 </div>
                 <form id="task-composer-form" class="task-composer-form">
                     <label>
                         <span>Task</span>
-                        <input id="task-title" maxlength="120" autocomplete="off" placeholder="What needs to be done?" required />
+                        <input id="task-title" class="settings-field" maxlength="120" autocomplete="off" placeholder="What needs to be done?" required />
                     </label>
                     <div class="task-composer-schedule">
                         <div class="task-schedule-actions" aria-label="Optional task schedule">
@@ -149,11 +149,11 @@ export function mountEventDialogs(root) {
                             <button id="task-add-date" type="button" class="task-schedule-add"><i data-i="calendar" data-s="15"></i><span>Add date</span></button>
                         </div>
                         <div id="task-due-date-field" class="task-schedule-field" hidden>
-                            <label><span>Due date</span><input id="task-due-date" type="date" /></label>
+                            <label><span>Due date</span><input id="task-due-date" class="settings-field" type="date" /></label>
                             <button id="task-clear-date" type="button" class="task-schedule-clear" aria-label="Remove due date"><i data-i="x" data-s="16"></i></button>
                         </div>
                         <div id="task-due-time-field" class="task-schedule-field" hidden>
-                            <label><span>Time</span><input id="task-due-time" type="time" /></label>
+                            <label><span>Time</span><input id="task-due-time" class="settings-field" type="time" /></label>
                             <button id="task-clear-time" type="button" class="task-schedule-clear" aria-label="Remove due time"><i data-i="x" data-s="16"></i></button>
                         </div>
                     </div>
@@ -166,7 +166,7 @@ export function mountEventDialogs(root) {
                         <div id="task-assignees" class="task-assignee-options" aria-label="People assigned to this task"></div>
                     </fieldset>
                     <div class="task-composer-actions">
-                        <button id="task-create" type="submit" class="task-create-button">Add task</button>
+                        <button id="task-create" type="submit" class="settings-button settings-button-primary task-create-button">Add task</button>
                     </div>
                     <p id="task-create-status" class="task-create-status" role="status"></p>
                 </form>
@@ -191,7 +191,7 @@ export function mountEventDialogs(root) {
                     <h2 id="event-detail-title" class="text-lg font-medium truncate"></h2>
                     <button
                         id="event-detail-close"
-                        class="w-9 h-9 grid place-items-center text-mute shrink-0"
+                        class="settings-icon-button grid place-items-center text-mute shrink-0"
                         aria-label="Close event details"
                     ><i data-i="x"></i></button>
                 </div>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Covey UI lab · development only</title>
+  <script src="../theme.js"></script>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    html,body { height:auto; min-height:100%; overflow:auto; }
+    body { margin:0; background:var(--bg); color:var(--ink); }
+    .lab { --settings-control-height:44px; width:min(1120px,calc(100% - 2rem)); margin:0 auto; padding:2.5rem 0 5rem; }
+    .lab-header,.lab-toolbar,.lab-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+    .lab-header { margin-bottom:1.5rem; }
+    .lab-header h1 { margin:.2rem 0; font-size:clamp(2rem,4vw,3rem); font-weight:500; letter-spacing:-.04em; }
+    .lab-eyebrow,.lab-note { color:var(--mute); font-size:.82rem; }
+    .lab-toolbar { position:sticky; z-index:10; top:0; padding:1rem; border:1px solid var(--line); border-radius:1rem; background:var(--card); }
+    .lab-toolbar label,.lab-field { display:grid; gap:.35rem; color:var(--ink); font-size:var(--form-label-font-size); font-weight:500; }
+    .lab-toolbar select { min-width:11rem; }
+    .lab-modes { display:flex; gap:.4rem; }
+    .lab-modes button[aria-pressed="true"] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+    .lab-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin-top:1rem; }
+    .lab-panel { min-width:0; border:1px solid var(--line); border-radius:1.5rem; padding:1.25rem; background:var(--card); }
+    .lab-panel h2 { margin:0 0 .2rem; font-size:1.15rem; font-weight:500; }
+    .lab-panel h3 { margin:1.2rem 0 .6rem; font-size:.85rem; font-weight:500; }
+    .lab-stack { display:grid; gap:.75rem; margin-top:1rem; }
+    .lab-row { justify-content:flex-start; }
+    .lab-row > .settings-button { --settings-control-height:44px; }
+    .lab-field input,.lab-field select,.lab-field textarea { width:100%; }
+    .lab-field textarea { min-height:5rem; padding:.7rem; border:1px solid var(--line); border-radius:.75rem; font-family:var(--font-ui); font-size:var(--form-control-font-size); line-height:1.4; }
+    .lab-modal { border:1px solid var(--line); border-radius:1rem; padding:1rem; background:var(--card); box-shadow:0 14px 36px color-mix(in srgb,var(--ink) 8%,transparent); }
+    .lab-modal header,.lab-modal footer { display:flex; align-items:center; justify-content:space-between; gap:.7rem; }
+    .lab-modal footer { justify-content:flex-end; margin-top:1rem; }
+    .lab-modal h3 { margin:0; font-size:var(--modal-title-size); font-weight:500; }
+    .lab-modal p { margin:.75rem 0; color:var(--mute); font-size:var(--modal-description-size); line-height:1.4; }
+    .lab-pane { padding:1rem; border-radius:.85rem; background:color-mix(in srgb,var(--bg) 68%,var(--card)); }
+    .lab-pane p { margin:.25rem 0 0; color:var(--mute); font-size:.82rem; }
+    .lab-focus:focus-visible { outline:3px solid var(--focus-ring); outline-offset:2px; }
+    @media (max-width:720px) { .lab-grid { grid-template-columns:1fr; } .lab-toolbar { position:static; } }
+  </style>
+</head>
+<body>
+  <main class="lab">
+    <header class="lab-header">
+      <div><span class="lab-eyebrow">Development only · not included in the server build</span><h1>Covey UI lab</h1><span class="lab-note">Real Covey classes and theme tokens. Hover, focus, click, and resize to inspect states.</span></div>
+    </header>
+    <div class="lab-toolbar">
+      <label>Theme<select id="lab-theme" class="settings-select"></select></label>
+      <div class="lab-modes" aria-label="Color mode"><button type="button" class="settings-button settings-button-secondary" data-mode="light">Light</button><button type="button" class="settings-button settings-button-secondary" data-mode="dark">Dark</button></div>
+      <label>Text size<select id="lab-text-size" class="settings-select"><option value="sm">Small</option><option value="md">Medium</option><option value="lg">Large</option><option value="xl">X-Large</option></select></label>
+      <button id="lab-reset" type="button" class="settings-button settings-button-quiet">Reset to Sand</button>
+    </div>
+
+    <div class="lab-grid">
+      <section class="lab-panel" aria-labelledby="buttons-title">
+        <h2 id="buttons-title">Buttons</h2><span class="lab-note">Shared variants used across Settings and dialogs</span>
+        <div class="lab-stack">
+          <div class="lab-row"><button class="settings-button settings-button-primary">Primary action</button><a class="settings-button settings-button-primary" href="#buttons-title">Primary link</a><button class="settings-button settings-button-primary" disabled>Disabled</button></div>
+          <div class="lab-row"><button class="settings-button settings-button-secondary">Secondary action</button><a class="settings-button settings-button-secondary" href="#buttons-title">Bordered link</a><button class="settings-button settings-button-secondary" disabled>Disabled</button></div>
+          <div class="lab-row"><button class="settings-button settings-button-quiet">Quiet action</button><button class="settings-button settings-button-danger">Delete</button><button class="settings-icon-button" aria-label="Close">×</button></div>
+          <div class="lab-row"><button class="task-schedule-add">＋ Add date</button><button class="task-assignee-option">Assign to Luca</button><button class="settings-choice" aria-pressed="true">Selected choice</button></div>
+        </div>
+      </section>
+
+      <section class="lab-panel" aria-labelledby="fields-title">
+        <h2 id="fields-title">Inputs and selectors</h2><span class="lab-note">Compare heights, borders, focus, disabled states, and carets</span>
+        <div class="lab-stack">
+          <label class="lab-field">Text input<input class="settings-field" placeholder="Calendar name" /></label>
+          <label class="lab-field">Event title<input class="settings-field" placeholder="Add an event" /></label>
+          <div class="task-composer-form"><label>Task title<input class="settings-field" placeholder="What needs to be done?" /></label></div>
+          <label class="lab-field">Dropdown<select class="settings-select"><option>Family calendar</option><option>School calendar</option></select></label>
+          <div class="lab-row"><label class="lab-field">Date<input class="settings-field" type="date" /></label><label class="lab-field">Time<input class="settings-field" type="time" /></label></div>
+          <label class="lab-field">Notes<textarea placeholder="Optional details"></textarea></label>
+          <label class="lab-field">Disabled input<input class="settings-field" value="Unavailable" disabled /></label>
+        </div>
+      </section>
+
+      <section class="lab-panel" aria-labelledby="settings-title">
+        <h2 id="settings-title">Settings rows and panes</h2><span class="lab-note">Common architecture for each Settings tab</span>
+        <div class="lab-stack"><div class="lab-row" role="tablist" aria-label="Example tabs"><button class="settings-tab" role="tab" aria-selected="true">Appearance</button><button class="settings-tab" role="tab" aria-selected="false">Today</button><button class="settings-tab" role="tab" aria-selected="false">People</button></div><div><h3 class="settings-section-title">Display</h3><div class="settings-group"><label class="settings-setting-row"><span class="settings-setting-copy"><span class="settings-setting-label">Show tasks</span><span class="settings-setting-description">Include open tasks on Today.</span></span><input class="settings-toggle-input" type="checkbox" role="switch" checked /></label><label class="settings-setting-row"><span class="settings-setting-copy"><span class="settings-setting-label">Dark mode</span><span class="settings-setting-description">Use the darker palette.</span></span><input class="settings-toggle-input" type="checkbox" role="switch" /></label></div></div><div class="lab-pane"><strong class="settings-setting-label">Nested settings pane</strong><p>Controls use the same surfaces in every tab.</p><div class="lab-row" style="margin-top:.75rem"><select class="settings-select"><option>Three days</option><option>Seven days</option></select><button class="settings-button settings-button-secondary">Apply</button></div></div></div>
+      </section>
+
+      <section class="lab-panel" aria-labelledby="modals-title">
+        <h2 id="modals-title">Modal action patterns</h2><span class="lab-note">Settings, event, and task actions side by side</span>
+        <div class="lab-stack">
+          <div class="lab-modal"><header><h3>Settings</h3><button class="settings-icon-button" aria-label="Close">×</button></header><p>Changes to your family calendar.</p><footer><button class="settings-button settings-button-secondary">Cancel</button><button class="settings-button settings-button-primary">Save changes</button></footer></div>
+          <div class="lab-modal"><header><h3>Add event</h3><button class="settings-icon-button" aria-label="Close">×</button></header><p>Choose a title, time, and calendar.</p><footer><button class="settings-button settings-button-secondary">Cancel</button><button class="settings-button settings-button-primary">Add event</button></footer></div>
+          <div class="lab-modal"><header><h3>Add task</h3><button class="settings-icon-button" aria-label="Close">×</button></header><p>Task details and optional schedule.</p><footer><button class="settings-button settings-button-secondary">Cancel</button><button class="settings-button settings-button-primary task-create-button">Add task</button></footer></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="./ui-lab.js"></script>
+</body>
+</html>
