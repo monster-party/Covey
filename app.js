@@ -2985,7 +2985,6 @@
                 }
                 $("settings").classList.toggle("hidden", !setOpen);
                 $("settings").classList.toggle("flex", setOpen);
-                if (!setOpen) $("server-release-key").value = "";
                 if (setOpen) {
                     const db = $("daybtns");
                     db.innerHTML = "";
@@ -3210,7 +3209,6 @@
                     apply = $("server-release-apply"),
                     download = $("server-release-download"),
                     guidance = $("server-release-guidance"),
-                    keyWrap = $("server-release-key-wrap"),
                     view = $("server-release-view"),
                     actions = $("server-release-actions"),
                     check = $("server-release-check");
@@ -3243,7 +3241,6 @@
                 const manualUpdate = release.updateAvailable && release.updateMode !== "managed";
                 download.hidden = !manualUpdate;
                 download.href = view.href;
-                keyWrap.hidden = !release.updateAvailable || release.updateMode !== "managed" || !!release.applied;
                 guidance.textContent = manualUpdate
                     ? "This server is installed manually. Download the release and update it using the same method you used to install Covey."
                     : release.updateAvailable
@@ -4517,21 +4514,13 @@
             });
             $("server-release-apply").onclick = async () => {
                 const button = $("server-release-apply"),
-                    message = $("server-release-status"),
-                    keyField = $("server-release-key");
-                const updateKey = keyField.value;
-                if (!updateKey) {
-                    message.textContent = "Enter the server update key to continue.";
-                    keyField.focus();
-                    return;
-                }
-                keyField.value = "";
+                    message = $("server-release-status");
                 button.disabled = true;
                 message.textContent = "Starting the update…";
                 try {
                     const result = await api("POST", "/api/updates/apply", {
                         version: serverReleaseStatus.latestVersion,
-                    }, { "X-Covey-Update-Token": updateKey });
+                    }, { "X-Covey-Update-Action": "apply" });
                     serverReleaseStatus = {
                         ...serverReleaseStatus,
                         applying: false,
