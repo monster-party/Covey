@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: write
-  id-token: write
-  attestations: write
 
 jobs:
   server:
@@ -50,16 +48,6 @@ jobs:
         run: |
           $directory = Get-ChildItem artifacts -Directory -Filter 'covey-server-*' | Select-Object -First 1
           Compress-Archive -Path $directory.FullName -DestinationPath "artifacts/$($directory.Name).zip"
-      - name: Attest server artifact (Unix)
-        if: runner.os != 'Windows'
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: artifacts/*.tar.gz
-      - name: Attest server artifact (Windows)
-        if: runner.os == 'Windows'
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: artifacts/*.zip
       - uses: actions/upload-artifact@v4
         with:
           name: covey-server-${{ runner.os }}-${{ runner.arch }}
@@ -83,10 +71,6 @@ jobs:
       - run: npm run build:macos
       - name: Package app
         run: ditto -c -k --sequesterRsrc --keepParent "artifacts/Covey Server.app" "artifacts/Covey-Server-macOS-${{ runner.arch }}.zip"
-      - name: Attest macOS app
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: artifacts/Covey-Server-macOS-*.zip
       - uses: actions/upload-artifact@v4
         with:
           name: covey-server-macos-app

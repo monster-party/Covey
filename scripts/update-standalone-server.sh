@@ -57,12 +57,6 @@ if [ "$actual" != "$expected" ]; then
   echo "The downloaded Covey Server checksum does not match the release." >&2
   exit 1
 fi
-if ! command -v gh >/dev/null 2>&1; then
-  echo "GitHub CLI is required to verify Covey release provenance before updating." >&2
-  exit 1
-fi
-gh attestation verify "$stage_dir/$archive" --repo "$repository" >/dev/null
-
 tar -xzf "$stage_dir/$archive" -C "$stage_dir"
 test -x "$stage_dir/$artifact/covey-server"
 rm -rf "$backup_dir"

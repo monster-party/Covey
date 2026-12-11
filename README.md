@@ -137,8 +137,7 @@ npm installations continue to use `.env` and `npm start`.
 Pushing a version tag such as `0.14.0` runs the release workflow. The tag must
 match the version in `package.json`. GitHub builds
 and verifies standalone server artifacts for Linux, macOS, and Windows, packages
-the macOS menu-bar app, generates SHA-256 checksums, attaches GitHub Actions
-build-provenance attestations, and publishes everything to one GitHub release
+the macOS menu-bar app, generates SHA-256 checksums, and publishes everything to one GitHub release
 with release notes.
 
 Covey Server checks the latest published release when a display starts and then
@@ -150,9 +149,9 @@ toast.
 Standalone Linux and macOS release artifacts can update in place when
 `COVEY_DATA_DIR` points outside the installation directory. Their bundled
 updater downloads the matching release archive, verifies it against
-`SHA256SUMS.txt`, verifies its GitHub build-provenance attestation, keeps the
-previous installation as `<install>.previous`, and stages the new version.
-GitHub CLI (`gh`) must be installed on the server for provenance verification.
+`SHA256SUMS.txt`, keeps the previous installation as `<install>.previous`,
+and stages the new version. The checksum detects a corrupted download but does
+not authenticate the publisher independently of GitHub and HTTPS.
 Restart the service after the updater finishes. Windows,
 npm, source checkouts, and the macOS app show the release link instead of
 guessing how the administrator wants them updated.
@@ -171,12 +170,7 @@ Environment=COVEY_UPDATE_COMMAND=/usr/local/bin/deploy-covey
 
 The release API is `GET /api/updates`; adding `?refresh=1` bypasses its 15-minute
 cache. `POST /api/updates/apply` is available only when a managed update command
-is configured. Draft and prerelease GitHub releases are ignored. A release
-artifact can be independently checked with GitHub CLI before deployment:
-
-```sh
-gh attestation verify covey-server-linux-x64.tar.gz --repo monster-party/Covey
-```
+is configured. Draft and prerelease GitHub releases are ignored.
 
 ## Building the macOS host
 
