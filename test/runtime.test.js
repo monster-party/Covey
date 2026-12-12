@@ -115,14 +115,13 @@ test('starts and stops Covey from explicit runtime dependencies', async () => {
   }
 });
 
-test('requires the server update key before running a managed update', async () => {
+test('allows a same-origin UI action to start a managed update', async () => {
   const dataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'covey-update-auth-'));
   let applied = 0;
   const runtime = createCoveyRuntime({
     credentials: { username: 'family@example.com', password: 'app-password' },
     dataDirectory,
     assetsDirectory: rootDirectory,
-    updateToken: 'a'.repeat(64),
     releaseUpdates: {
       check: async () => ({ updateAvailable: true, updateMode: 'managed' }),
       apply: async () => { applied += 1; return { accepted: true }; },
@@ -132,28 +131,20 @@ test('requires the server update key before running a managed update', async () 
   try {
     const address = await runtime.start({ host: '127.0.0.1', port: 0 });
     const url = `http://127.0.0.1:${address.port}/api/updates/apply`;
-    const request = (token) => fetch(url, {
+    const request = (origin, action) => fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...(token ? { 'x-covey-update-token': token } : {}) },
+      headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}), ...(action ? { 'x-covey-update-action': action } : {}) },
       body: JSON.stringify({ version: '0.14.1' }),
     });
     assert.equal((await request()).status, 403);
-    assert.equal((await request('wrong')).status, 403);
+    assert.equal((await request('https://other.example', 'apply')).status, 403);
     assert.equal(applied, 0);
-    assert.equal((await request('a'.repeat(64))).status, 202);
+    assert.equal((await request(`http://127.0.0.1:${address.port}`, 'apply')).status, 202);
     assert.equal(applied, 1);
   } finally {
     await runtime.stop();
     fs.rmSync(dataDirectory, { recursive: true, force: true });
   }
-});
-
-test('rejects weak server update keys before startup', async () => {
-  await assert.rejects(() => startCoveyFromEnvironment({
-    ICLOUD_EMAIL: 'family@example.com',
-    ICLOUD_APP_PASSWORD: 'app-password',
-    COVEY_UPDATE_TOKEN: 'short',
-  }), /at least 32 characters/);
 });
 
 test('rejects an asset directory without the Covey web client', () => {

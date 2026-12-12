@@ -1,14 +1,17 @@
 {
   "name": "covey-calendar",
-  "version": "0.14.1",
+  "version": "0.15.0-beta.1",
   "private": false,
   "type": "module",
   "scripts": {
     "setup": "node setup.js",
     "start": "node start.js",
+    "build:voice-parser": "esbuild spoken-schedule.js --bundle --minify --format=esm --platform=browser --outfile=spoken-schedule.browser.js",
+    "predev": "npm run build:voice-parser",
     "dev": "concurrently --kill-others --names server,web --prefix-colors blue,magenta \"npm:dev:server\" \"npm:dev:web\"",
-    "dev:server": "node --watch --env-file=.env server-entry.js",
+    "dev:server": "node --env-file=.env server-entry.js",
     "dev:web": "vite --host 0.0.0.0",
+    "prebuild:web": "npm run build:voice-parser",
     "build:web": "vite build",
     "build:server": "npm run build:web && node scripts/build-server-artifact.js",
     "build:macos": "npm run build:server && node scripts/build-macos-app.js",
@@ -20,6 +23,7 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "dependencies": {
+    "chrono-node": "^2.10.3",
     "express": "^5.2.1",
     "ical.js": "^2.2.1",
     "tsdav": "^2.3.4"

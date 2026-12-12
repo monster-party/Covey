@@ -16,7 +16,9 @@ import { loadHouseholdSettings, saveHouseholdSettings } from './household-settin
 import { resolveRuntimeOptions } from './runtime-config.js';
 import { createTaskRepository, TaskStoreError } from './task-store.js';
 import { createReleaseUpdateService, ReleaseUpdateError } from './release-updates.js';
-import { ensureUpdateToken } from './update-auth.js';
+import { createMilestoneRepository, MilestoneError } from './milestone-store.js';
+import { createHomeAssistantConnection } from './home-assistant.js';
+import { PLUGIN_CATALOG } from './plugin-catalog.js';
 
 const moduleDirectory = process.env.COVEY_RUNTIME_ROOT
   ? path.resolve(process.env.COVEY_RUNTIME_ROOT)
@@ -30,7 +32,6 @@ export function createCoveyRuntime({
   davClientFactory = createDAVClient,
   version = null,
   releaseUpdates = null,
-  updateToken = '',
   logger = console,
   statusOutput = process.stdout,
 } = {}) {
@@ -51,6 +52,8 @@ const calendarStorePath = path.join(dataDir, 'calendars.json');
 const peopleStorePath = path.join(dataDir, 'people.json');
 const taskStorePath = path.join(dataDir, 'tasks.json');
 const householdSettingsPath = path.join(dataDir, 'settings.json');
+const milestones = createMilestoneRepository(path.join(dataDir, 'milestones.json'));
+const homeAssistant = createHomeAssistantConnection(path.join(dataDir, 'home-assistant.json'));
 let calendars;
 let people;
 let tasks;
@@ -173,11 +176,13 @@ app.get('/api/updates', async (req, res) => {
 });
 app.post('/api/updates/apply', async (req, res) => {
   if (!releaseUpdates) return res.status(503).json({ error: 'Software updates are unavailable.' });
-  const providedToken = req.get('x-covey-update-token') || '';
-  const expected = crypto.createHash('sha256').update(updateToken).digest();
-  const provided = crypto.createHash('sha256').update(providedToken).digest();
-  if (!updateToken || !providedToken || !crypto.timingSafeEqual(expected, provided)) {
-    return res.status(403).json({ error: 'A valid server update key is required.' });
+  const origin = req.get('origin');
+  let sameOrigin = true;
+  try { if (origin) sameOrigin = new URL(origin).host === req.get('host'); } catch { sameOrigin = false; }
+  // A cross-site form cannot set this header. Browsers also reject a
+  // cross-origin fetch with this header without an allowed CORS preflight.
+  if (!sameOrigin || req.get('x-covey-update-action') !== 'apply') {
+    return res.status(403).json({ error: 'Open Covey to start an update.' });
   }
   try {
     res.status(202).json(await releaseUpdates.apply(req.body?.version));
@@ -258,7 +263,39 @@ app.get('/api/config', (_req, res) => res.json({
   calendars: publicCalendars(),
   people: publicPeople(),
   weatherLocation: householdSettings.weatherLocation,
+  milestones: milestones.list(),
+  homeAssistant: homeAssistant.publicConfig(),
 }));
+const milestoneRoute = (fn) => (req, res) => {
+  try { fn(req, res); } catch (error) {
+    res.status(error instanceof MilestoneError ? error.status : 500).json({ error: error.message });
+  }
+};
+app.get('/api/milestones', (_req, res) => res.json({ milestones: milestones.list() }));
+app.post('/api/milestones', milestoneRoute((req, res) => {
+  res.status(201).json({ milestone: milestones.create(req.body) });
+}));
+app.put('/api/milestones/:id', milestoneRoute((req, res) => {
+  res.json({ milestone: milestones.update(req.params.id, req.body) });
+}));
+app.delete('/api/milestones/:id', milestoneRoute((req, res) => {
+  milestones.delete(req.params.id);
+  res.json({ deleted: true });
+}));
+app.get('/api/integrations/home-assistant', (_req, res) => res.json(homeAssistant.publicConfig()));
+app.get('/api/integrations', (_req, res) => res.json({ integrations: PLUGIN_CATALOG.map((plugin) => ({
+  ...plugin,
+  enabled: homeAssistant.publicConfig().enabled,
+  configured: homeAssistant.publicConfig().configured,
+})) }));
+app.put('/api/integrations/home-assistant', (req, res) => {
+  try { res.json(homeAssistant.save(req.body)); }
+  catch (error) { res.status(400).json({ error: error.message }); }
+});
+app.get('/api/integrations/home-assistant/status', async (_req, res) => {
+  try { res.json(await homeAssistant.snapshot()); }
+  catch (error) { res.status(502).json({ status: 'unavailable', error: error.message, entities: [] }); }
+});
 app.put('/api/config/weather', (req, res) => {
   try {
     const location = typeof req.body?.location === 'string' ? req.body.location.trim() : '';
@@ -607,7 +644,6 @@ return {
 
 export async function startCoveyFromEnvironment(env = process.env, runtimeOverrides = {}) {
   const options = resolveRuntimeOptions({ env, rootDirectory: moduleDirectory });
-  const updateToken = ensureUpdateToken(options.dataDirectory, env.COVEY_UPDATE_TOKEN || '');
   const metadataPath = ['package.json', 'manifest.json']
     .map((name) => path.join(moduleDirectory, name))
     .find((candidate) => fs.existsSync(candidate));
@@ -616,14 +652,14 @@ export async function startCoveyFromEnvironment(env = process.env, runtimeOverri
     : null);
   const releaseUpdates = runtimeOverrides.releaseUpdates || createReleaseUpdateService({
     currentVersion: packageVersion,
+    channel: env.COVEY_UPDATE_CHANNEL || 'stable',
     repository: env.COVEY_RELEASE_REPOSITORY || 'monster-party/Covey',
-    updateCommand: updateToken ? env.COVEY_UPDATE_COMMAND || '' : '',
+    updateCommand: env.COVEY_UPDATE_COMMAND || '',
   });
   const runtime = createCoveyRuntime({
     ...options,
     version: packageVersion,
     releaseUpdates,
-    updateToken,
     ...runtimeOverrides,
   });
   await runtime.start({ port: options.port, host: options.host });

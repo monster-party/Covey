@@ -141,6 +141,7 @@ export function mountCalendarShell(root) {
             <section id="tasks-page" class="covey-page covey-tasks-page" aria-label="Tasks" aria-hidden="true" inert>
               <h1 class="sr-only">Tasks</h1>
             </section>
+            <section id="home-page" class="covey-page covey-home-page" aria-label="Home" aria-hidden="true" inert></section>
           </div>
           <div class="occasion-decor" aria-hidden="true">
             <span class="occasion-scene-piece occasion-scene-gingerbread"></span>
@@ -148,7 +149,9 @@ export function mountCalendarShell(root) {
             <span class="occasion-scene-piece occasion-scene-characters-left"></span>
             <span class="occasion-scene-piece occasion-scene-characters-right"></span>
           </div>
+          <div id="toast-stack" class="toast-stack" aria-label="Notifications">
           <div id="server-update-toast" class="server-update-toast" role="status" aria-live="polite" hidden>
+            <span class="server-update-toast-icon" aria-hidden="true"><i data-i="refresh-cw" data-s="19"></i></span>
             <span class="server-update-toast-copy">
               <strong>Covey was updated</strong>
               <small>Tap Refresh to apply the latest version.</small>
@@ -156,6 +159,7 @@ export function mountCalendarShell(root) {
             <button id="server-update-refresh" type="button">Refresh</button>
           </div>
           <div id="release-update-toast" class="server-update-toast" role="status" aria-live="polite" hidden>
+            <span class="server-update-toast-icon" aria-hidden="true"><i data-i="bell" data-s="19"></i></span>
             <span class="server-update-toast-copy">
               <strong id="release-update-toast-title">A Covey update is available</strong>
               <small>Review the release notes before updating.</small>
@@ -165,11 +169,13 @@ export function mountCalendarShell(root) {
               <button id="release-update-dismiss" type="button" class="server-update-toast-dismiss" aria-label="Dismiss update notification"><i data-i="x" data-s="18"></i></button>
             </span>
           </div>
+          </div>
           <div id="surface-controls" class="surface-controls" aria-label="Surface controls">
             <nav id="page-pagination" class="page-pagination" aria-label="Covey pages">
               <button type="button" class="page-pagination-target" data-page="glance" aria-label="Open Today" aria-current="page"><span></span></button>
               <button type="button" class="page-pagination-target" data-page="calendar" aria-label="Open Calendar"><span></span></button>
               <button type="button" class="page-pagination-target" data-page="tasks" aria-label="Open Tasks"><span></span></button>
+              <button type="button" class="page-pagination-target" data-page="home" aria-label="Open Home" hidden><span></span></button>
             </nav>
             <div class="surface-actions">
               <button id="setbtn" type="button" class="surface-companion surface-settings" aria-label="Settings" title="Settings">

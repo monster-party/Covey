@@ -14,11 +14,14 @@
             import { mountCalendarShell } from "./components/calendar-shell.js";
             import { mountEventDialogs } from "./components/event-dialogs.js";
             import { mountSettingsDialog } from "./components/settings-dialog.js";
-            import { groupTasks, mergeTaskResponse, selectGlanceTasks, taskDateKey } from "./tasks.js";
+            import { groupTasks, isTaskOverdue, mergeTaskResponse, overdueTaskMessage, scheduledTaskEvents, selectGlanceTasks, selectOverdueReminder, taskDateKey } from "./tasks.js";
+            import { mountVoiceInput } from "./voice-input.js";
+            import { parseSpokenSchedule } from "./spoken-schedule.browser.js";
 
             mountCalendarShell(document.getElementById("app-root"));
             mountEventDialogs(document.getElementById("dialogs-root"));
             mountSettingsDialog(document.getElementById("settings-root"));
+            const voiceInput = mountVoiceInput({ onTranscript: applyVoiceInterpretation });
 
             const isCoveyNativeApp = /\bCoveyDisplay\//.test(navigator.userAgent);
             if (isCoveyNativeApp) {
@@ -86,6 +89,8 @@
                 "chevron-down": '<path d="m6 9 6 6 6-6"/>',
                 "arrow-left": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
                 check: '<path d="m20 6-11 11-5-5"/>',
+                "alert-circle": '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+                "refresh-cw": '<path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/>',
                 umbrella: '<path d="M22 12a10.06 10.06 0 0 0-20 0Z"/><path d="M12 12v8a2 2 0 0 0 4 0"/>',
                 wind: '<path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8.6A2.5 2.5 0 1 1 19 13H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/>',
                 sunset: '<path d="M12 10V2"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m16 6-4 4-4-4"/><path d="M16 18a4 4 0 0 0-8 0"/>',
@@ -129,6 +134,8 @@
                     '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/>',
                 server:
                     '<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01"/><path d="M7 17h.01"/>',
+                plug:
+                    '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M7 8h10v5a5 5 0 0 1-10 0z"/>',
                 "book-open":
                     '<path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-4a3 3 0 0 0-3 2 3 3 0 0 0-3-2H5a2 2 0 0 1-2-2Z"/>',
                 music:
@@ -200,6 +207,12 @@
                 baby: "Kids",
             };
             const K = {
+                task: {
+                    n: "Task",
+                    c: "color-mix(in srgb, var(--accent) 14%, var(--card))",
+                    d: "var(--ink)",
+                    i: "check",
+                },
                 reminder: {
                     n: "Reminders",
                     c: "#e9edf6",
@@ -323,6 +336,11 @@
                 todayWeatherEnabled = true,
                 todayWeatherLocation = "",
                 todayTemperatureUnit = "F",
+                milestones = [],
+                homeAssistantConfig = { url: "", enabled: false, configured: false, entityIds: [] },
+                homeAssistantStatus = { status: "unconfigured", entities: [] },
+                homeAssistantSetupOpen = false,
+                homeAssistantPreview = false,
                 customThemes = [];
             let people = [];
             const hide = { event: false, reminder: false, dinner: false };
@@ -479,6 +497,13 @@
                 taskAssigneeIds = new Set(),
                 taskComposerReturnFocus = null,
                 taskBeingEdited = null;
+            const overdueTaskToasts = new Map();
+            let overdueReminderState = { day: taskDateKey(), ids: [], lastShownAt: 0 };
+            try {
+                const saved = JSON.parse(localStorage.getItem("covey-overdue-reminders") || "null");
+                if (saved?.day === overdueReminderState.day && Array.isArray(saved.ids))
+                    overdueReminderState = saved;
+            } catch (error) {}
             let screenWakeLock = null,
                 wakeLockMessage = "";
             cur.setDate(1);
@@ -596,7 +621,7 @@
                         return;
                     }
                     if (identity !== serverRuntimeIdentity)
-                        $("server-update-toast").hidden = false;
+                        showStackedToast($("server-update-toast"));
                 } catch (error) {
                     // Updates briefly take the server offline. The next poll
                     // will surface the refresh action once it is reachable.
@@ -755,7 +780,7 @@
                     const [hours, minutes] = task.dueTime.split(":").map(Number);
                     const time = new Date();
                     time.setHours(hours, minutes, 0, 0);
-                    label += ` · ${formatTime(time)}`;
+                    label += ` · ${formatTime(time, { hour: "numeric", minute: "2-digit" })}`;
                 }
                 return task.notes ? `${label} · ${task.notes}` : label;
             }
@@ -782,6 +807,7 @@
                 return tasksRequest;
             }
             function setTaskComposerOpen(open, returnFocus = null, task = null) {
+                if (open) hideOverdueTaskToast();
                 taskComposerOpen = open;
                 if (open) {
                     taskComposerReturnFocus = returnFocus || document.activeElement;
@@ -813,6 +839,7 @@
                     $("task-create-status").textContent = "";
                     requestAnimationFrame(() => $("task-title").focus());
                 } else {
+                    voiceInput.stop();
                     const target = taskComposerReturnFocus;
                     taskComposerReturnFocus = null;
                     taskBeingEdited = null;
@@ -961,7 +988,8 @@
                 }
             }
             function taskRow(task, completed = false) {
-                const row = el("article", `task-row${completed ? " is-done" : ""}`);
+                const overdue = !completed && isTaskOverdue(task);
+                const row = el("article", `task-row${completed ? " is-done" : ""}${overdue ? " is-overdue" : ""}`);
                 const check = el("button", `task-check${completed ? " is-checked" : ""}`);
                 check.type = "button";
                 check.setAttribute("aria-label", `${completed ? "Reopen" : "Complete"} ${task.title}`);
@@ -972,10 +1000,13 @@
                     setTaskCompleted(task, !completed, check);
                 };
                 const copy = el("div", "task-copy");
-                copy.append(el("h3", "", task.title));
-                const meta = el("p", task.dueDate && task.dueDate < taskDateKey() ? "is-overdue" : "", completed
+                const titleLine = el("div", "task-title-line");
+                titleLine.append(el("h3", "", task.title));
+                if (overdue) titleLine.append(el("span", "task-overdue-badge", "Overdue"));
+                copy.append(titleLine);
+                const meta = el("p", "", completed
                     ? `Completed${task.completedAt ? " " + new Date(task.completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : ""}`
-                    : taskDueText(task));
+                    : taskDueText(task).replace(/^Overdue · /, ""));
                 copy.append(meta);
                 row.append(check, copy);
                 const pile = taskFacePile(task);
@@ -1054,6 +1085,111 @@
             function renderTaskSurfaces() {
                 renderTasksPage();
                 if (todayOverlayOpen) renderTodayOverlay(true);
+                render();
+                updateOverdueTaskToast();
+            }
+
+            function hideOverdueTaskToast() {
+                for (const toast of overdueTaskToasts.values()) toast.remove();
+                overdueTaskToasts.clear();
+                refreshToastStack();
+            }
+            function dismissOverdueTaskToast(taskId) {
+                overdueTaskToasts.get(taskId)?.remove();
+                overdueTaskToasts.delete(taskId);
+                refreshToastStack();
+            }
+            function refreshToastStack() {
+                const stack = $("toast-stack");
+                const visible = [...stack.children].filter((toast) => !toast.hidden);
+                visible.forEach((toast, index) => {
+                    const depth = visible.length - index - 1;
+                    toast.style.setProperty("--toast-scale", String(1 - Math.min(depth, 5) * .03));
+                    toast.style.setProperty("--toast-opacity", String(Math.max(.55, 1 - depth * .1)));
+                    toast.style.zIndex = String(index + 1);
+                    toast.classList.toggle("is-behind", depth > 0);
+                });
+            }
+            function showStackedToast(toast) {
+                const stack = $("toast-stack");
+                if (toast.hidden) stack.append(toast);
+                toast.hidden = false;
+                const visible = [...stack.children].filter((item) => !item.hidden);
+                while (visible.length > 6) {
+                    const oldest = visible.shift();
+                    const taskId = oldest.dataset.overdueTaskId;
+                    if (taskId) dismissOverdueTaskToast(taskId);
+                    else oldest.hidden = true;
+                }
+                refreshToastStack();
+                requestAnimationFrame(() => { stack.scrollTop = stack.scrollHeight; });
+            }
+            function showOverdueTaskToast(task) {
+                const toast = el("div", "server-update-toast overdue-task-toast");
+                toast.hidden = true;
+                toast.dataset.overdueTaskId = task.id;
+                toast.setAttribute("role", "status");
+                toast.setAttribute("aria-live", "polite");
+                const icon = el("span", "server-update-toast-icon");
+                icon.setAttribute("aria-hidden", "true");
+                icon.innerHTML = ic("alert-circle", 19);
+                const copy = el("span", "server-update-toast-copy");
+                copy.append(
+                    el("strong", null, overdueTaskMessage(task, people)),
+                    el("small", null, task.title),
+                );
+                const actions = el("span", "server-update-toast-actions");
+                const complete = el("button", null, "Complete");
+                complete.type = "button";
+                complete.onclick = async () => {
+                    const current = householdTasks.find((item) => item.id === task.id);
+                    dismissOverdueTaskToast(task.id);
+                    if (current) {
+                        await setTaskCompleted(current, true, complete);
+                        complete.disabled = false;
+                    }
+                };
+                const view = el("button", "overdue-task-view", "View");
+                view.type = "button";
+                view.onclick = () => {
+                    const current = householdTasks.find((item) => item.id === task.id);
+                    dismissOverdueTaskToast(task.id);
+                    if (current) setTaskComposerOpen(true, $("setbtn"), current);
+                };
+                const dismiss = el("button", "server-update-toast-dismiss");
+                dismiss.type = "button";
+                dismiss.setAttribute("aria-label", `Dismiss overdue task: ${task.title}`);
+                dismiss.innerHTML = ic("x", 18);
+                dismiss.onclick = () => dismissOverdueTaskToast(task.id);
+                actions.append(complete, view, dismiss);
+                toast.append(icon, copy, actions);
+                overdueTaskToasts.set(task.id, toast);
+                showStackedToast(toast);
+            }
+            function updateOverdueTaskToast(now = new Date()) {
+                const day = taskDateKey(now);
+                if (overdueReminderState.day !== day)
+                    overdueReminderState = { day, ids: [], lastShownAt: 0 };
+                if (setOpen || sheet || detailEvent || taskComposerOpen || todayWeatherPanelOpen) {
+                    if (overdueTaskToasts.size) hideOverdueTaskToast();
+                    return;
+                }
+                for (const [taskId] of overdueTaskToasts) {
+                    const shown = householdTasks.find((task) => task.id === taskId);
+                    if (!shown || !isTaskOverdue(shown, now)) dismissOverdueTaskToast(taskId);
+                }
+                if (tasksStatus !== "ready")
+                    return;
+                const task = selectOverdueReminder(
+                    householdTasks, now, overdueReminderState.ids, overdueReminderState.lastShownAt,
+                );
+                if (!task) return;
+                showOverdueTaskToast(task);
+                overdueReminderState.ids.push(task.id);
+                overdueReminderState.lastShownAt = now.getTime();
+                try {
+                    localStorage.setItem("covey-overdue-reminders", JSON.stringify(overdueReminderState));
+                } catch (error) {}
             }
 
             function renderWhoOptions() {
@@ -1292,6 +1428,90 @@
                 updateSyncBadge();
                 checkTodayView(n);
                 refreshTodayWeatherIfDue(n);
+                updateOverdueTaskToast(n);
+            }
+            const sampleHomeStatus = {
+                status: "ready",
+                sample: true,
+                entities: [
+                    { id: "sensor.indoor_temperature", name: "Indoor temperature", state: "21", unit: "°C" },
+                    { id: "binary_sensor.garage_door", name: "Garage door", state: "Closed", unit: "" },
+                    { id: "sensor.laundry", name: "Laundry", state: "Finished", unit: "" },
+                ],
+            };
+            function visibleHomeStatus() {
+                return homeAssistantPreview ? sampleHomeStatus : homeAssistantStatus;
+            }
+            async function refreshHouseholdFeatures() {
+                if (demo) return;
+                try {
+                    const [milestoneResponse, statusResponse, pluginConfig] = await Promise.all([
+                        api("GET", "/api/milestones"),
+                        api("GET", "/api/integrations/home-assistant/status").catch((error) => ({ status: "unavailable", error: error.message, entities: [] })),
+                        api("GET", "/api/integrations/home-assistant"),
+                    ]);
+                    milestones = milestoneResponse.milestones || [];
+                    homeAssistantStatus = statusResponse;
+                    const pluginChanged = homeAssistantConfig.enabled !== pluginConfig.enabled || homeAssistantConfig.configured !== pluginConfig.configured;
+                    homeAssistantConfig = pluginConfig;
+                    if (!pluginConfig.enabled && !homeAssistantPreview && setTab === "home-assistant") setTab = "plugins";
+                    syncHomePageAvailability();
+                    renderHomePage();
+                    renderTodayOverlay(true);
+                    if (setOpen) {
+                        renderFeatureSettings();
+                        if (pluginChanged) renderTabs();
+                    }
+                } catch (error) { /* Keep the last known display until the server reconnects. */ }
+            }
+            function renderFeatureSettings() {
+                const list = $("milestone-list");
+                list.innerHTML = "";
+                [...milestones].sort((a, b) => a.date.localeCompare(b.date)).forEach((item) => {
+                    const row = el("div", "milestone-settings-row");
+                    const copy = el("span", "milestone-settings-copy");
+                    copy.append(el("strong", null, item.title), el("small", null, item.date + (item.featured ? " · Featured" : "")));
+                    const feature = el("button", "settings-button settings-button-secondary", item.featured ? "Featured" : "Feature");
+                    feature.type = "button";
+                    feature.disabled = item.featured;
+                    feature.onclick = async () => {
+                        try { await api("PUT", `/api/milestones/${encodeURIComponent(item.id)}`, { featured: true }); await refreshHouseholdFeatures(); }
+                        catch (error) { $("milestone-status").textContent = error.message; }
+                    };
+                    const remove = el("button", "settings-icon-button", "×");
+                    remove.type = "button";
+                    remove.setAttribute("aria-label", `Remove ${item.title}`);
+                    remove.onclick = async () => {
+                        try { await api("DELETE", `/api/milestones/${encodeURIComponent(item.id)}`); await refreshHouseholdFeatures(); }
+                        catch (error) { $("milestone-status").textContent = error.message; }
+                    };
+                    row.append(copy, feature, remove);
+                    list.append(row);
+                });
+                if (!milestones.length) list.append(el("p", "settings-setting-description", "No milestones yet."));
+                const setup = $("home-assistant-setup");
+                const toggle = $("home-assistant-toggle");
+                const previewButton = $("home-assistant-preview");
+                previewButton.textContent = homeAssistantPreview ? "Stop preview" : "Preview";
+                previewButton.setAttribute("aria-pressed", String(homeAssistantPreview));
+                setup.textContent = homeAssistantConfig.configured ? "Configure" : "Set Up";
+                setup.classList.toggle("settings-button-primary", !homeAssistantConfig.configured);
+                setup.classList.toggle("settings-button-secondary", !!homeAssistantConfig.configured);
+                setup.setAttribute("aria-expanded", String(homeAssistantSetupOpen));
+                $("home-assistant-setup-fields").hidden = !homeAssistantSetupOpen;
+                toggle.hidden = !homeAssistantConfig.configured;
+                toggle.textContent = homeAssistantConfig.enabled ? "Turn off" : "Turn on";
+                if (document.activeElement !== $("home-assistant-url")) $("home-assistant-url").value = homeAssistantConfig.url || "";
+                if (document.activeElement !== $("home-assistant-entities")) $("home-assistant-entities").value = (homeAssistantConfig.entityIds || []).join(", ");
+                const preview = $("home-assistant-settings-preview");
+                preview.innerHTML = "";
+                const status = visibleHomeStatus();
+                if (status.status === "ready") status.entities.forEach((entity) => {
+                    const row = el("div", "plugin-status-preview-row");
+                    row.append(el("span", null, entity.name), el("strong", null, `${entity.state}${entity.unit ? ` ${entity.unit}` : ""}`));
+                    preview.append(row);
+                });
+                if (!preview.childElementCount) preview.append(el("p", "settings-setting-description", status.error || "No home status available yet."));
             }
             function renderTodaySettings() {
                 $("today-enabled").checked = todayViewEnabled;
@@ -1333,6 +1553,7 @@
                 $("today-weather-fields").style.opacity = todayWeatherEnabled
                     ? "1"
                     : ".55";
+                renderFeatureSettings();
                 $("today-weather-fields").setAttribute(
                     "aria-disabled",
                     String(!todayWeatherEnabled),
@@ -1515,7 +1736,40 @@
             }
 
             const COVEY_PAGES = ["glance", "calendar", "tasks"];
+            function syncHomePageAvailability() {
+                const available = homeAssistantPreview || !!(homeAssistantConfig.enabled && homeAssistantConfig.configured);
+                const present = COVEY_PAGES.includes("home");
+                if (available && !present) COVEY_PAGES.push("home");
+                if (!available && present) COVEY_PAGES.pop();
+                const control = document.querySelector('[data-page="home"]');
+                control.hidden = !available;
+                const page = $("home-page");
+                page.inert = !available || activePage !== "home";
+                page.setAttribute("aria-hidden", String(!available || activePage !== "home"));
+                if (!available && activePage === "home") setActivePage("tasks");
+            }
+            function renderHomePage() {
+                const page = $("home-page");
+                page.innerHTML = "";
+                const screen = el("div", "home-screen");
+                const header = el("header", "home-screen-header");
+                header.append(el("h1", null, "Home"), el("p", null, homeAssistantPreview ? "Sample Home Assistant status · Preview" : "Status from Home Assistant"));
+                const grid = el("div", "home-status-grid");
+                const status = visibleHomeStatus();
+                if (status.status === "ready" && status.entities?.length) {
+                    status.entities.forEach((entity) => {
+                        const tile = el("article", "home-status-tile");
+                        tile.append(el("span", null, entity.name), el("strong", null, `${entity.state}${entity.unit ? ` ${entity.unit}` : ""}`));
+                        grid.append(tile);
+                    });
+                } else {
+                    grid.append(el("p", "home-status-empty", status.error || (status.status === "empty" ? "Choose entities in Settings → Plugins." : "Home status is unavailable.")));
+                }
+                screen.append(header, grid);
+                page.append(screen);
+            }
             function openGlobalSettings(returnFocus = document.activeElement) {
+                hideOverdueTaskToast();
                 settingsReturnFocus = returnFocus;
                 setOpen = true;
                 render();
@@ -1562,7 +1816,7 @@
                 });
                 document.body.classList.toggle("calendar-page-active", page === "calendar");
                 const add = $("addbtn");
-                add.hidden = page === "glance";
+                add.hidden = page === "glance" || page === "home";
                 add.setAttribute("aria-label", page === "tasks" ? "Add task" : "Add event");
                 add.querySelector("span").textContent = page === "tasks" ? "Add task" : "Add event";
                 if (userInitiated) {
@@ -1596,6 +1850,7 @@
             function navigateAmbientWeather(open) {
                 if (!todayOverlayOpen || todayWeatherTransitioning || open === todayWeatherPanelOpen)
                     return;
+                if (open) hideOverdueTaskToast();
                 const overlay = $("today-overlay");
                 const page = overlay.querySelector(".ambient-page");
                 const glance = overlay.querySelector(".ambient-glance");
@@ -1828,8 +2083,10 @@
                 }
                 ensureTodayEvents(date);
                 ensureTomorrowEvents(tomorrowDate);
-                const todayEvents = visibleTodayEvents(date);
-                const tomorrowEvents = visibleTomorrowEvents(tomorrowDate);
+                const scheduledTasks = scheduledTaskEvents(householdTasks);
+                const byStart = (a, b) => (a.tm || "99:99").localeCompare(b.tm || "99:99");
+                const todayEvents = [...visibleTodayEvents(date), ...scheduledTasks.filter((event) => event.d === date)].sort(byStart);
+                const tomorrowEvents = [...visibleTomorrowEvents(tomorrowDate), ...scheduledTasks.filter((event) => event.d === tomorrowDate)].sort(byStart);
                 const now = new Date();
                 const ambientModel = classifyAmbientEvents(
                     [...todayEvents, ...tomorrowEvents],
@@ -1837,12 +2094,12 @@
                 );
                 const startedEvent = !active.preview && !todayWeatherPanelOpen
                     ? newlyStartedAmbientEvent(
-                        ambientModel.current,
+                        ambientModel.current.filter((event) => event.kind !== "task"),
                         ambientCurrentEventKeys,
                     )
                     : null;
                 ambientCurrentEventKeys = new Set(
-                    ambientModel.current.map(ambientEventKey),
+                    ambientModel.current.filter((event) => event.kind !== "task").map(ambientEventKey),
                 );
                 const remainingEvents = [
                     ...ambientModel.allDay,
@@ -1894,6 +2151,8 @@
                     todayWeather,
                     todayWeatherMessage,
                     householdTasks.map((task) => [task.id, task.status, task.revision, task.title, task.dueDate, task.dueTime]),
+                    milestones,
+                    visibleHomeStatus(),
                 ]);
                 if (!force && signature === todayOverlaySignature) return;
                 const focusedId = overlay.contains(document.activeElement)
@@ -2040,7 +2299,9 @@
                     const metadata = el("div", "ambient-next-meta");
                     const kindIcon = el("span", "ambient-kind-icon");
                     kindIcon.innerHTML = ic(calendarForEvent(focusEvent)?.icon || kind.icon, 17);
-                    const member = eventMemberName(focusEvent);
+                    const member = focusEvent.kind === "task"
+                        ? taskPeople(focusEvent.task).map((person) => person.name).join(", ")
+                        : eventMemberName(focusEvent);
                     metadata.append(kindIcon, el("span", null, `${kind.label}${member ? " · " + member : ""}`));
                     focusPanel.append(metadata);
                 }
@@ -2075,7 +2336,10 @@
                         );
                         const meta = el("span", "ambient-event-type");
                         meta.innerHTML = ic(calendarForEvent(event)?.icon || kind.icon, 13);
-                        meta.append(document.createTextNode(`${kind.label} · ${eventMemberName(event)}`));
+                        const member = event.kind === "task"
+                            ? taskPeople(event.task).map((person) => person.name).join(", ")
+                            : eventMemberName(event);
+                        meta.append(document.createTextNode(`${kind.label}${member ? " · " + member : ""}`));
                         item.append(meta);
                         rail.append(item);
                     });
@@ -2084,6 +2348,30 @@
                 }
                 const dayStack = el("div", "ambient-day-stack");
                 dayStack.append(rail);
+                const featuredMilestone = milestones.find((item) => item.featured && item.date >= date);
+                if (featuredMilestone) {
+                    const daysAway = Math.round((Date.parse(featuredMilestone.date + "T12:00:00Z") - Date.parse(date + "T12:00:00Z")) / 86400000);
+                    const card = el("section", "ambient-feature-card ambient-milestone-card");
+                    const heading = el("div", "ambient-rail-heading ambient-milestone-heading");
+                    heading.append(
+                        el("h2", null, featuredMilestone.title),
+                        el("span", null, "Milestone"),
+                    );
+                    card.append(heading);
+                    card.append(el("strong", "ambient-feature-value", daysAway === 0 ? "Today!" : `${daysAway} ${daysAway === 1 ? "day" : "days"}`));
+                    dayStack.append(card);
+                }
+                const homeStatus = visibleHomeStatus();
+                if (homeStatus.status === "ready" && homeStatus.entities?.length) {
+                    const card = el("section", "ambient-feature-card ambient-home-card");
+                    card.append(el("span", "ambient-feature-label", homeAssistantPreview ? "Home · Preview" : "Home"));
+                    homeStatus.entities.slice(0, 3).forEach((entity) => {
+                        const row = el("div", "ambient-home-status");
+                        row.append(el("span", null, entity.name), el("strong", null, `${entity.state}${entity.unit ? ` ${entity.unit}` : ""}`));
+                        card.append(row);
+                    });
+                    dayStack.append(card);
+                }
                 const relevantTasks = selectGlanceTasks(householdTasks);
                 const openTaskCount = householdTasks.filter((task) => task.status !== "completed").length;
                 if (todayTasksEnabled && relevantTasks.length) {
@@ -2095,7 +2383,19 @@
                     taskModule.append(taskHeading);
                     relevantTasks.forEach((task) => {
                         const item = el("span", "ambient-task-item");
+                        const overdue = isTaskOverdue(task, now);
+                        if (overdue) {
+                            const indicator = el("span", "ambient-task-overdue");
+                            indicator.innerHTML = ic("alert-circle", 16);
+                            indicator.setAttribute("aria-label", "Overdue task");
+                            indicator.title = "Overdue";
+                            item.append(indicator);
+                        }
                         item.append(el("span", "ambient-task-title", task.title));
+                        if (task.dueDate) {
+                            const schedule = taskDueText({ ...task, notes: "" }).replace(/^Overdue · /, "");
+                            item.append(el("span", "ambient-task-due", schedule));
+                        }
                         const pile = taskFacePile(task, true);
                         if (pile) item.append(pile);
                         taskModule.append(item);
@@ -2262,15 +2562,18 @@
             }
             renderWhoOptions();
             function openSheet(k) {
+                hideOverdueTaskToast();
                 sel = k;
                 sheet = true;
                 render();
             }
             function closeSheet() {
+                voiceInput.stop();
                 sheet = false;
                 render();
             }
             function openEventDetails(event) {
+                hideOverdueTaskToast();
                 detailReturnFocus = document.activeElement;
                 detailEvent = event;
                 render();
@@ -2288,6 +2591,9 @@
                 detailReturnFocus = null;
             }
             function activateEventNode(node, event) {
+                const open = () => event.kind === "task"
+                    ? setTaskComposerOpen(true, node, event.task)
+                    : openEventDetails(event);
                 if (node.tagName !== "BUTTON") {
                     node.setAttribute("role", "button");
                     node.tabIndex = 0;
@@ -2295,12 +2601,12 @@
                         if (keyEvent.key !== "Enter" && keyEvent.key !== " ") return;
                         keyEvent.preventDefault();
                         keyEvent.stopPropagation();
-                        openEventDetails(event);
+                        open();
                     };
                 }
                 node.onclick = (clickEvent) => {
                     clickEvent.stopPropagation();
-                    openEventDetails(event);
+                    open();
                 };
             }
             // Month, week, and list views share one event model; each has a
@@ -2487,13 +2793,13 @@
                 flush();
                 return items;
             }
-            function renderList(keys, td, on) {
+            function renderList(keys, td, on, calendarItems) {
                 const list = $("listview");
                 list.innerHTML = "";
                 keys.forEach((k) => {
                     const date = parse(k),
                         today = k === td,
-                        items = ev
+                        items = calendarItems
                             .filter((e) => on(e, k))
                             .sort((a, b) => {
                                 if (!a.tm && b.tm) return -1;
@@ -2593,7 +2899,7 @@
                     needScroll = false;
                 }
             }
-            function renderWeek(keys, td, on) {
+            function renderWeek(keys, td, on, calendarItems) {
                 const tg = $("tg"),
                     st = tg.scrollTop,
                     hourStart = compactWeek ? 8 : 0,
@@ -2637,7 +2943,7 @@
                         ),
                     );
                     const outsideCount = compactWeek
-                        ? ev.filter((e) => {
+                        ? calendarItems.filter((e) => {
                               if (!on(e, k) || !e.tm) return false;
                               const start = mins(e.tm);
                               let end = e.te ? mins(e.te) : start + 60;
@@ -2662,7 +2968,7 @@
                     hr.append(c);
                 });
                 head.append(hr);
-                const ad = keys.map((k) => ev.filter((e) => on(e, k) && !e.tm));
+                const ad = keys.map((k) => calendarItems.filter((e) => on(e, k) && !e.tm));
                 if (ad.some((a) => a.length)) {
                     const ar = el("div", "grid border-t border-line");
                     ar.style.cssText = cols;
@@ -2737,7 +3043,7 @@
                     c.style.backgroundImage =
                         "linear-gradient(to bottom,var(--line) 1px,transparent 1px)";
                     c.style.backgroundSize = "100% " + H + "px";
-                    layoutDay(ev.filter((e) => on(e, k))).forEach((i) => {
+                    layoutDay(calendarItems.filter((e) => on(e, k))).forEach((i) => {
                         const e = i.e,
                             m = sty(e),
                             displayStart = Math.max(i.s, rangeStart),
@@ -2888,7 +3194,9 @@
             }
             function render() {
                 const td = iso(new Date()),
+                    calendarItems = [...ev, ...scheduledTaskEvents(householdTasks)],
                     vis = (e) => {
+                        if (e.kind === "task") return true;
                         const custom =
                             e.calendarId &&
                             !["event", "reminder", "dinner"].includes(e.calendarId);
@@ -2953,7 +3261,7 @@
                             monthCell(
                                 k,
                                 d,
-                                ev.filter((e) => on(e, k)),
+                                calendarItems.filter((e) => on(e, k)),
                                 max,
                                 td,
                             ),
@@ -2980,12 +3288,11 @@
                     const keys = Array.from({ length: days }, (_, i) =>
                         addDays(wstart, i),
                     );
-                    if (view === "week") renderWeek(keys, td, on);
-                    else renderList(keys, td, on);
+                    if (view === "week") renderWeek(keys, td, on, calendarItems);
+                    else renderList(keys, td, on, calendarItems);
                 }
                 $("settings").classList.toggle("hidden", !setOpen);
                 $("settings").classList.toggle("flex", setOpen);
-                if (!setOpen) $("server-release-key").value = "";
                 if (setOpen) {
                     const db = $("daybtns");
                     db.innerHTML = "";
@@ -3121,6 +3428,8 @@
                             today: "Today",
                             sounds: "Sounds",
                             appearance: "Appearance",
+                            plugins: "Plugins",
+                            "home-assistant": "Home Assistant",
                             server: "Server",
                             about: "About",
                         })[setTab];
@@ -3145,10 +3454,13 @@
                     ["today", "Today", "sun", "Preferences"],
                     ["sounds", "Sounds", "bell", "Preferences"],
                     ["appearance", "Appearance", "paintbrush-vertical", "Preferences"],
+                    ["plugins", "Plugins", "plug", "Integrations"],
+                    ...(homeAssistantPreview || (homeAssistantConfig.enabled && homeAssistantConfig.configured) ? [["home-assistant", "Home Assistant", "house", "Integrations"]] : []),
                     ["server", "Server", "server", "Covey"],
                     ["about", "About", "heart", "Covey"],
                 ];
                 if (demo) tabs.splice(1, 1);
+                if (!homeAssistantPreview && (!homeAssistantConfig.enabled || !homeAssistantConfig.configured)) $("tab-home-assistant").style.display = "none";
                 let currentGroup = "";
                 tabs.forEach(([k, n, iconName, group]) => {
                     if (group !== currentGroup) {
@@ -3210,12 +3522,12 @@
                     apply = $("server-release-apply"),
                     download = $("server-release-download"),
                     guidance = $("server-release-guidance"),
-                    keyWrap = $("server-release-key-wrap"),
                     view = $("server-release-view"),
                     actions = $("server-release-actions"),
                     check = $("server-release-check");
                 if (!title) return;
                 check.disabled = serverReleaseLoading;
+                $("server-release-channel").textContent = serverReleaseStatus?.channel === "beta" ? "Beta · includes test releases" : "Stable · published releases";
                 check.hidden = !!serverReleaseStatus?.updateAvailable;
                 actions.hidden = !serverReleaseStatus?.updateAvailable;
                 if (serverReleaseLoading && !serverReleaseStatus) {
@@ -3243,7 +3555,6 @@
                 const manualUpdate = release.updateAvailable && release.updateMode !== "managed";
                 download.hidden = !manualUpdate;
                 download.href = view.href;
-                keyWrap.hidden = !release.updateAvailable || release.updateMode !== "managed" || !!release.applied;
                 guidance.textContent = manualUpdate
                     ? "This server is installed manually. Download the release and update it using the same method you used to install Covey."
                     : release.updateAvailable
@@ -3285,9 +3596,18 @@
                                 "covey-dismissed-release",
                             ) || "";
                         } catch (error) {}
-                        toast.hidden =
-                            !serverReleaseStatus?.updateAvailable ||
-                            dismissedVersion === serverReleaseStatus.latestVersion;
+                        const showRelease = serverReleaseStatus?.updateAvailable &&
+                            dismissedVersion !== serverReleaseStatus.latestVersion;
+                        if (showRelease) {
+                            if (toast.dataset.version !== serverReleaseStatus.latestVersion) {
+                                toast.hidden = true;
+                                toast.dataset.version = serverReleaseStatus.latestVersion;
+                            }
+                            showStackedToast(toast);
+                        } else {
+                            toast.hidden = true;
+                            refreshToastStack();
+                        }
                         if (serverReleaseStatus?.updateAvailable)
                             $("release-update-toast-title").textContent =
                                 `Covey ${serverReleaseStatus.latestVersion} is available`;
@@ -4115,6 +4435,58 @@
                 $("timewrap").style.display = timed ? "" : "none";
                 $("endtimewrap").style.display = timed ? "" : "none";
             }
+            function applyVoiceInterpretation(fieldId, transcript) {
+                if (fieldId === "task-notes") return {};
+                const parsed = parseSpokenSchedule(transcript, { people });
+                const changes = [];
+                if (fieldId === "task-title") {
+                    if (parsed.date && parsed.date >= taskDateKey()) {
+                        $("task-due-date").value = parsed.date;
+                        changes.push("date");
+                    }
+                    if (parsed.time) {
+                        if (!$("task-due-date").value) $("task-due-date").value = taskDateKey();
+                        $("task-due-time").value = parsed.time;
+                        changes.push("time");
+                    }
+                    setTaskScheduleFields({
+                        date: !!$("task-due-date").value,
+                        time: !!$("task-due-time").value,
+                    });
+                    if (parsed.personIds.length) {
+                        parsed.personIds.forEach((id) => taskAssigneeIds.add(id));
+                        renderTaskAssigneeOptions();
+                        changes.push("people");
+                    }
+                } else if (fieldId === "title") {
+                    if (parsed.date) {
+                        sel = parsed.date;
+                        const target = parse(sel);
+                        cur = new Date(target.getFullYear(), target.getMonth(), 1);
+                        wstart = days === 7 ? sunday(sel) : sel;
+                        needScroll = true;
+                        render();
+                        queueMicrotask(() => load());
+                        changes.push("date");
+                    }
+                    if (addKind === "event" && parsed.time) {
+                        $("time").value = parsed.time;
+                        if (parsed.endTime) $("endtime").value = parsed.endTime;
+                        changes.push(parsed.endTime ? "time range" : "time");
+                    }
+                    if (parsed.personIds.length && !personSelectionTouched) {
+                        selectedPersonIds = new Set(parsed.personIds);
+                        renderWhoOptions();
+                        changes.push("people");
+                    }
+                }
+                const detail = changes.length ? ` Filled ${changes.join(", ")}.` : "";
+                const assumption = parsed.assumedTime ? " Assumed PM for the spoken hour." : "";
+                return {
+                    text: parsed.title,
+                    message: `Added from speech.${detail}${assumption} Review before saving.`,
+                };
+            }
             // Create an event locally in preview mode or send it to the server,
             // then reload the active range so the new event is rendered normally.
             let adding = false;
@@ -4472,6 +4844,7 @@
                         );
                     } catch (error) {}
                 $("release-update-toast").hidden = true;
+                refreshToastStack();
             };
             $("server-settings-save").onclick = () => {
                 const address = $("server-address").value.trim(),
@@ -4517,21 +4890,13 @@
             });
             $("server-release-apply").onclick = async () => {
                 const button = $("server-release-apply"),
-                    message = $("server-release-status"),
-                    keyField = $("server-release-key");
-                const updateKey = keyField.value;
-                if (!updateKey) {
-                    message.textContent = "Enter the server update key to continue.";
-                    keyField.focus();
-                    return;
-                }
-                keyField.value = "";
+                    message = $("server-release-status");
                 button.disabled = true;
                 message.textContent = "Starting the update…";
                 try {
                     const result = await api("POST", "/api/updates/apply", {
                         version: serverReleaseStatus.latestVersion,
-                    }, { "X-Covey-Update-Token": updateKey });
+                    }, { "X-Covey-Update-Action": "apply" });
                     serverReleaseStatus = {
                         ...serverReleaseStatus,
                         applying: false,
@@ -4781,6 +5146,75 @@
                 if (activePage === "tasks") setTaskComposerOpen(true, $("addbtn"));
                 else openSheet(sel);
             };
+            $("milestone-form").onsubmit = async (event) => {
+                event.preventDefault();
+                const title = $("milestone-title").value.trim();
+                const date = $("milestone-date").value;
+                try {
+                    await api("POST", "/api/milestones", { title, date, featured: $("milestone-featured").checked });
+                    $("milestone-title").value = "";
+                    $("milestone-date").value = "";
+                    $("milestone-status").textContent = "Milestone added.";
+                    await refreshHouseholdFeatures();
+                } catch (error) { $("milestone-status").textContent = error.message; }
+            };
+            $("home-assistant-setup").onclick = () => {
+                homeAssistantSetupOpen = !homeAssistantSetupOpen;
+                renderFeatureSettings();
+                if (homeAssistantSetupOpen) $("home-assistant-url").focus();
+            };
+            $("home-assistant-preview").onclick = () => {
+                homeAssistantPreview = !homeAssistantPreview;
+                if (!homeAssistantPreview && setTab === "home-assistant" && !(homeAssistantConfig.enabled && homeAssistantConfig.configured))
+                    setTab = "plugins";
+                syncHomePageAvailability();
+                renderHomePage();
+                renderTodayOverlay(true);
+                renderTabs();
+                renderFeatureSettings();
+                $("plugins-status").textContent = homeAssistantPreview
+                    ? "Showing sample data on this display only. No connection was saved."
+                    : "Preview ended.";
+            };
+            $("home-assistant-manage").onclick = () => {
+                setTab = "plugins";
+                homeAssistantSetupOpen = true;
+                renderTabs();
+                renderFeatureSettings();
+                $("home-assistant-url").focus();
+            };
+            $("home-assistant-save").onclick = async () => {
+                const status = $("home-assistant-settings-status");
+                status.textContent = "Connecting…";
+                try {
+                    homeAssistantConfig = await api("PUT", "/api/integrations/home-assistant", {
+                        url: $("home-assistant-url").value.trim(),
+                        token: $("home-assistant-token").value.trim(),
+                        enabled: true,
+                        entityIds: $("home-assistant-entities").value.split(",").map((id) => id.trim()).filter(Boolean),
+                    });
+                    $("home-assistant-token").value = "";
+                    await refreshHouseholdFeatures();
+                    renderTabs();
+                    status.textContent = homeAssistantStatus.status === "ready" ? "Connected." : homeAssistantStatus.error || "Saved. Add entity IDs to show home status.";
+                } catch (error) { status.textContent = error.message; }
+            };
+            $("home-assistant-toggle").onclick = async () => {
+                const enabled = !homeAssistantConfig.enabled;
+                try {
+                    homeAssistantConfig = await api("PUT", "/api/integrations/home-assistant", {
+                        ...homeAssistantConfig,
+                        enabled,
+                    });
+                    if (!enabled && setTab === "home-assistant") setTab = "plugins";
+                    await refreshHouseholdFeatures();
+                    renderTabs();
+                    renderFeatureSettings();
+                    $("plugins-status").textContent = enabled ? "Home Assistant is on." : "Home Assistant is off.";
+                } catch (error) {
+                    $("plugins-status").textContent = error.message;
+                }
+            };
             $("prev").onclick = () => go(-1);
             $("next").onclick = () => go(1);
             $("todaybtn").onclick = goToNow;
@@ -4841,6 +5275,7 @@
             $("topbar").addEventListener("focusin", wakeChrome);
             wakeChrome();
             setInterval(load, 60000);
+            setInterval(refreshHouseholdFeatures, 60000);
             setInterval(checkForServerUpdate, 30000);
             setInterval(loadServerRelease, 6 * 60 * 60 * 1000);
             setInterval(tick, 10000);
@@ -4853,6 +5288,10 @@
                         kinds = c.kinds;
                         calendarConfigs = c.calendars || [];
                         people = c.people || [];
+                        milestones = c.milestones || [];
+                        homeAssistantConfig = c.homeAssistant || homeAssistantConfig;
+                        syncHomePageAvailability();
+                        renderHomePage();
                         const serverWeatherLocation =
                             typeof c.weatherLocation === "string"
                                 ? c.weatherLocation.trim()
@@ -4880,6 +5319,7 @@
             tick();
             renderTasksPage();
             fetchTasks();
+            refreshHouseholdFeatures();
             setActivePage("glance");
             status("");
             updateSyncBadge();

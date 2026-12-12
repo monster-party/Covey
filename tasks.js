@@ -44,3 +44,44 @@ export function selectGlanceTasks(tasks, today = taskDateKey(), limit = 3) {
         ...groups.upcoming,
     ].slice(0, limit);
 }
+
+export function scheduledTaskEvents(tasks) {
+    return (tasks || [])
+        .filter((task) => task.status !== "completed" && task.dueDate)
+        .map((task) => ({
+            id: `task:${task.id}`,
+            task,
+            kind: "task",
+            d: task.dueDate,
+            tm: task.dueTime || "",
+            te: "",
+            t: task.title,
+        }));
+}
+
+export function isTaskOverdue(task, now = new Date()) {
+    if (!task?.dueDate || task.status === "completed") return false;
+    const today = taskDateKey(now);
+    if (task.dueDate < today) return true;
+    if (task.dueDate > today || !task.dueTime) return false;
+    const hours = String(now.getHours()).padStart(2, "0");
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+    return task.dueTime < `${hours}:${minutes}`;
+}
+
+export function selectOverdueReminder(tasks, now, seenIds = [], lastShownAt = 0, gapMs = 30 * 60 * 1000) {
+    if (now.getTime() - lastShownAt < gapMs) return null;
+    const seen = new Set(seenIds);
+    return (tasks || [])
+        .filter((task) => isTaskOverdue(task, now) && !seen.has(task.id))
+        .sort(compareTasks)[0] || null;
+}
+
+export function overdueTaskMessage(task, people = []) {
+    const names = (task?.assigneeIds || [])
+        .map((id) => people.find((person) => person.id === id)?.name)
+        .filter(Boolean);
+    if (!names.length) return "A task is overdue";
+    const assignees = new Intl.ListFormat(undefined, { style: "long", type: "conjunction" }).format(names);
+    return `${assignees}'s task is overdue`;
+}

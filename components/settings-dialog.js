@@ -1,4 +1,5 @@
 import { brandLogoMarkup } from "./brand-logo.js";
+const homeAssistantIcon = new URL("../assets/home-assistant-icon.svg", import.meta.url).href;
 
 export function mountSettingsDialog(root) {
     if (!root) throw new Error("Settings root is missing.");
@@ -258,6 +259,21 @@ export function mountSettingsDialog(root) {
                                 </div>
                             </div>
                         </section>
+                        <section class="mt-7" aria-labelledby="milestones-heading">
+                            <h3 id="milestones-heading" class="settings-section-title">Milestones</h3>
+                            <div class="settings-group mt-3">
+                                <div class="settings-group-fields">
+                                    <div id="milestone-list" class="milestone-settings-list"></div>
+                                    <form id="milestone-form" class="milestone-form">
+                                        <label class="settings-setting-label">Name<input id="milestone-title" type="text" maxlength="80" required class="settings-field mt-1 w-full" placeholder="Summer vacation" /></label>
+                                        <label class="settings-setting-label">Date<input id="milestone-date" type="date" required class="settings-field mt-1 w-full" /></label>
+                                        <label class="milestone-feature-label"><input id="milestone-featured" type="checkbox" checked /> Feature on Today</label>
+                                        <button type="submit" class="settings-button settings-button-primary">Add milestone</button>
+                                    </form>
+                                    <p id="milestone-status" role="status" class="settings-group-message text-xs text-mute empty:hidden"></p>
+                                </div>
+                            </div>
+                        </section>
                     </div>
                     <div id="tab-sounds">
                         <section aria-labelledby="sounds-master-heading">
@@ -353,6 +369,45 @@ export function mountSettingsDialog(root) {
                             </div>
                         </section>
                     </div>
+                    <div id="tab-plugins">
+                        <section aria-labelledby="plugins-heading">
+                            <h3 id="plugins-heading" class="settings-section-title">Available plugins</h3>
+                            <article class="plugin-card mt-3" aria-labelledby="home-assistant-plugin-title">
+                                <div class="plugin-card-top">
+                                    <span class="plugin-logo" aria-hidden="true"><img src="${homeAssistantIcon}" alt="" /></span>
+                                    <span class="settings-setting-copy">
+                                        <strong id="home-assistant-plugin-title" class="settings-setting-label">Home Assistant</strong>
+                                        <span class="settings-setting-description">Bring selected home statuses into Today and a dedicated Home page.</span>
+                                    </span>
+                                </div>
+                                <div class="plugin-card-actions">
+                                    <button id="home-assistant-preview" type="button" class="settings-button settings-button-secondary" aria-pressed="false">Preview</button>
+                                    <button id="home-assistant-setup" type="button" class="settings-button settings-button-primary" aria-expanded="false" aria-controls="home-assistant-setup-fields">Set Up</button>
+                                    <button id="home-assistant-toggle" type="button" class="settings-button settings-button-secondary" hidden>Turn off</button>
+                                </div>
+                                <div id="home-assistant-setup-fields" class="plugin-card-fields" hidden>
+                                    <label class="settings-setting-label">Local address<input id="home-assistant-url" type="url" class="settings-field mt-1 w-full" placeholder="http://192.168.1.20:8123" /></label>
+                                    <label class="settings-setting-label">Access token<input id="home-assistant-token" type="password" class="settings-field mt-1 w-full" autocomplete="new-password" placeholder="Leave blank to keep saved token" /></label>
+                                    <label class="settings-setting-label">Entity IDs, separated by commas<input id="home-assistant-entities" type="text" class="settings-field mt-1 w-full" placeholder="sensor.living_room_temperature, binary_sensor.garage_door" /></label>
+                                    <button id="home-assistant-save" type="button" class="settings-button settings-button-primary">Connect</button>
+                                    <p id="home-assistant-settings-status" role="status" class="settings-group-message text-xs text-mute empty:hidden"></p>
+                                </div>
+                                <p id="plugins-status" role="status" class="settings-group-message text-xs text-mute empty:hidden"></p>
+                            </article>
+                        </section>
+                    </div>
+                    <div id="tab-home-assistant">
+                        <section aria-labelledby="home-assistant-heading">
+                            <h3 id="home-assistant-heading" class="settings-section-title">Home status</h3>
+                            <div class="settings-group mt-3">
+                                <div class="settings-group-fields">
+                                    <p class="settings-setting-description">Selected entities also appear on Today. Manage the connection in Plugins.</p>
+                                    <div id="home-assistant-settings-preview" class="plugin-status-preview"></div>
+                                    <button id="home-assistant-manage" type="button" class="settings-button settings-button-secondary">Manage connection</button>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
                     <div id="tab-server">
                         <section aria-labelledby="server-connection-heading">
                             <h3 id="server-connection-heading" class="settings-section-title">Connection</h3>
@@ -378,6 +433,12 @@ export function mountSettingsDialog(root) {
                         <section class="mt-7" aria-labelledby="server-update-heading">
                             <h3 id="server-update-heading" class="settings-section-title">Software update</h3>
                             <div class="settings-group mt-3">
+                                <div class="settings-setting-row">
+                                    <span class="settings-setting-copy">
+                                        <span class="settings-setting-label">Update channel</span>
+                                        <span id="server-release-channel" class="settings-setting-description">Stable</span>
+                                    </span>
+                                </div>
                                 <div class="settings-setting-row server-update-summary">
                                     <span class="settings-setting-copy">
                                         <span id="server-release-title" class="settings-setting-label">Checking for updates…</span>
@@ -392,10 +453,6 @@ export function mountSettingsDialog(root) {
                                 </div>
                                 <div id="server-release-details" class="server-release-details" hidden>
                                     <p id="server-release-notes" class="server-release-notes"></p>
-                                    <label id="server-release-key-wrap" class="server-release-key" for="server-release-key" hidden>
-                                        <span class="settings-setting-label">Update key</span>
-                                        <input id="server-release-key" type="password" class="settings-field" autocomplete="off" spellcheck="false" placeholder="Enter the server update key" />
-                                    </label>
                                     <p id="server-release-status" role="status" aria-live="polite" class="settings-group-message text-xs text-mute"></p>
                                     <p id="server-release-guidance" class="settings-setting-description"></p>
                                 </div>

@@ -18,8 +18,11 @@ Covey is a minimal, family-focused calendar that brings your iCloud calendars in
 - Time-aware Today view with weather, upcoming events, optional task summaries, event-start animation, and household sounds
 - Swipeable Today, Calendar, and Tasks pages with a compact floating page control
 - Local household tasks with assignment, optional due dates and times, editing, completion, and conflict-safe syncing
+- Optional voice dictation for event titles, task titles, and task notes
 - People profiles that associate family members with one or more calendars
 - Shared server-side weather location for consistent forecasts across displays
+- Household milestones with an optional featured countdown on Today
+- Optional Home Assistant plugin with a compact Today summary and a dedicated Home page
 - Optional screen wake lock for counter-mounted Android displays
 - Responsive layout for desktop and mobile devices
 - App icon, launch splash screen, and iOS Home Screen support
@@ -31,7 +34,7 @@ Covey starts with family events, dinner, and reminders, and can connect addition
 
 ## Requirements
 
-- Node.js 20.19 or newer, or Node.js 22.12 or newer
+- Node.js 20.19.x or 22.12 or newer for source/npm installs (standalone server and app downloads bundle their runtime)
 - An iCloud account
 - An Apple app-specific password
 
@@ -39,32 +42,28 @@ Covey starts with family events, dinner, and reminders, and can connect addition
 
 Covey connects to iCloud using CalDAV. Apple requires an app-specific password for third-party applications; your normal Apple ID password will not work.
 
-1. Sign in to [appleid.apple.com](https://appleid.apple.com).
+1. Sign in to [account.apple.com](https://account.apple.com/).
 2. Open **Sign-In and Security**.
 3. Select **App-Specific Passwords**.
 4. Generate a password for Covey and save it somewhere secure.
 
-You will use your Apple ID email address and this generated password in Covey's environment configuration.
+You will use your Apple ID email address and this generated password during server setup.
 
 ## Installing
 
-Install from GitHub by cloning the repository, or install the npm package.
-
-Via Git:
+For a source installation, clone the repository and install its dependencies:
 
 ```sh
 git clone https://github.com/monster-party/Covey.git
+cd Covey
+npm install
 ```
 
-Via npm:
-
-```sh
-npm install covey-calendar
-```
+For a server without Node.js, use a [standalone server release](https://github.com/monster-party/Covey/releases/latest) instead. The macOS app and Android companion are covered below.
 
 ## Configuration
 
-After installing dependencies, run the setup wizard:
+For a source installation, run the setup wizard from the repository root:
 
 ```sh
 npm run setup
@@ -80,10 +79,9 @@ The Calendars tab lets you add calendars by name, choose from eight preset color
 
 ## Running locally
 
-Install dependencies and start the server. On first launch, `npm start` opens setup if iCloud credentials are missing:
+Start the source server. On first launch, `npm start` opens setup if iCloud credentials are missing:
 
 ```sh
-npm install
 npm start
 ```
 
@@ -108,7 +106,7 @@ For development, run:
 npm run dev
 ```
 
-Open the local URL shown in the terminal (normally [http://localhost:5173](http://localhost:5173)). Front-end changes refresh the browser automatically, and changes to the server restart it automatically. If that port is already occupied, Covey selects the next available one.
+Open the local URL shown in the terminal (normally [http://localhost:5173](http://localhost:5173)). CSS changes update without a page reload; other front-end changes may reload the page. Server code changes restart the server automatically. If that port is already occupied, Vite selects the next available one.
 
 ## Building a standalone server runtime
 
@@ -132,13 +130,60 @@ and contains:
 Artifacts are built for the platform and processor running the build. Manual
 npm installations continue to use `.env` and `npm start`.
 
+### Install a released Linux server
+
+Download the archive for your processor from the [latest release](https://github.com/monster-party/Covey/releases/latest). The Linux x64 archive is `covey-server-linux-x64.tar.gz`. For example:
+
+```sh
+curl -fLO https://github.com/monster-party/Covey/releases/latest/download/covey-server-linux-x64.tar.gz
+curl -fLO https://github.com/monster-party/Covey/releases/latest/download/SHA256SUMS.txt
+grep 'covey-server-linux-x64.tar.gz' SHA256SUMS.txt | sha256sum -c -
+tar -xzf covey-server-linux-x64.tar.gz
+```
+
+Place the extracted `covey-server-linux-x64` directory at a fixed installation path, such as `/home/covey/covey-server`. Its bundled launcher is `covey-server`; Node.js and npm are not needed on this machine. The updater uses `curl`, `tar`, and `sha256sum`, so install those system tools before using in-app updates.
+
+Keep credentials and household data **outside** the installation directory so a server update cannot replace them. For example, create `/home/covey/covey-server.env` with these entries (replace the sample values), and use `/home/covey/covey-data` for `COVEY_DATA_DIR`:
+
+```ini
+ICLOUD_EMAIL=your-apple-id@example.com
+ICLOUD_APP_PASSWORD=your-app-specific-password
+CALENDAR_NAME=Family
+```
+
+The calendar name must match an existing iCloud calendar; you can adjust calendars in Settings after startup. A systemd service can then run the extracted server:
+
+```ini
+[Unit]
+Description=Covey Server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=covey
+WorkingDirectory=/home/covey/covey-server
+EnvironmentFile=/home/covey/covey-server.env
+Environment=COVEY_DATA_DIR=/home/covey/covey-data
+Environment=COVEY_HOST=0.0.0.0
+Environment=PORT=3030
+ExecStart=/home/covey/covey-server/covey-server
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Create the `covey` account and give it read access to the environment file and write access to the data directory and installation directory. Save the unit as `/etc/systemd/system/covey.service`, then run `sudo systemctl daemon-reload` and `sudo systemctl enable --now covey`. Open `http://<server-ip>:3030` from a device on the same trusted network. After an in-app update stages a new version, run `sudo systemctl restart covey` to activate it.
+
 ## Releases and software updates
 
-Pushing a version tag such as `0.14.0` runs the release workflow. The tag must
+Pushing a version tag such as `0.15.0-beta.1` or `0.15.0` runs the release workflow. The tag must
 match the version in `package.json`. GitHub builds
 and verifies standalone server artifacts for Linux, macOS, and Windows, packages
 the macOS menu-bar app, generates SHA-256 checksums, and publishes everything to one GitHub release
-with release notes.
+with release notes. Tags with a prerelease suffix are published as beta releases;
+plain version tags are stable releases.
 
 Covey Server checks the latest published release when a display starts and then
 every six hours. When a newer version exists, displays show a dismissible toast.
@@ -156,15 +201,11 @@ Restart the service after the updater finishes. Windows,
 npm, source checkouts, and the macOS app show the release link instead of
 guessing how the administrator wants them updated.
 
-Covey generates an update key on first start and stores it as `.update-key` in
-`COVEY_DATA_DIR` with owner-only file permissions. Existing installations that
-already set `COVEY_UPDATE_TOKEN` keep using that value; Covey copies it to the
-private key file on startup so the env entry can later be removed. To retrieve
-the key on the server, run `covey-server --show-update-key` with the same `COVEY_DATA_DIR`
-and operating-system account as the service. Enter it in Settings when applying
-an update; the browser does not save it. Use HTTPS if displays reach Covey over
-a network, because HTTP does not protect the key in transit. Run the service as
-a dedicated, unprivileged account rather than root.
+On managed installations, **Update Covey** in Settings starts the server-side
+updater directly. Anyone who can access Covey can start an update, so expose the
+server only on a trusted network. The update request is limited to the Covey UI;
+it cannot be submitted by a cross-site form. Run the service as a dedicated,
+unprivileged account rather than root.
 
 Standalone Linux and macOS artifacts automatically provide the update command
 when their data directory is outside the installation. Other deployments can
@@ -181,20 +222,29 @@ Environment=COVEY_UPDATE_COMMAND=/usr/local/bin/deploy-covey
 ```
 
 The release API is `GET /api/updates`; adding `?refresh=1` bypasses its 15-minute
-cache. `POST /api/updates/apply` requires the server update key and a managed
+cache. `POST /api/updates/apply` requires a same-origin UI request and a managed
 update command. Without a managed command, the UI offers the manual release download.
-Draft and prerelease GitHub releases are ignored.
+By default, servers follow the stable channel and ignore prereleases. To test
+betas on one server, set `COVEY_UPDATE_CHANNEL=beta` in its environment file and
+restart it. The Beta channel sees both beta and stable releases and picks the
+newest version. Settings → Server shows the active channel. Remove that setting
+or set it to `stable` to return to stable updates. A server already on a newer
+beta will wait for a newer stable version; switching channels does not downgrade.
 
 ## UI component lab
 
 During UI development, `npm run dev` serves a component gallery at
 `/dev/ui-lab.html`. It uses Covey's production CSS and theme tokens to inspect
-buttons, inputs, selectors, settings rows, panes, and modal actions in every
+buttons, inputs, selectors, settings rows, panes, modal actions, and toasts in every
 built-in palette, in light or dark mode, and at all four Settings text sizes.
+The toast preview includes six layered glass surfaces for checking simultaneous notices. The newest remains full size while older toasts step down in size and emphasis. New notices rise into the stack from below, while reduced-motion preferences disable that entrance animation.
+The lab has its own scrollable page so all examples remain reachable while the toolbar stays in view.
 The gallery is not included in the
 production web or server artifact build.
 
 ## Building the macOS host
+
+On an Apple Silicon Mac, download `Covey-Server-macOS-ARM64.zip` from the [latest release](https://github.com/monster-party/Covey/releases/latest), extract the app, and open it. The first-launch wizard asks for iCloud credentials. The release app includes its own runtime, so Node.js and npm are not required.
 
 On macOS with Xcode installed, build the menu bar host and its private server
 runtime with:
@@ -294,7 +344,34 @@ known task revision. A stale mutation receives `409 Conflict` and the current
 task so one household device cannot silently overwrite another. Tasks can be
 created, assigned, edited, completed, and reopened from the shared Tasks page.
 Today can optionally surface the most urgent incomplete tasks while keeping the
-full list one swipe away. Recurring tasks are not yet supported.
+full list one swipe away. A task with a date appears in the calendar as an
+all-day item, or at its scheduled time when one is set, and can become Up Next
+on Today. Its due date and optional time also appear
+beside its assignee in the Today task card. Calendar task entries open the task
+editor; overdue tasks have a warning icon before their title on Today and an
+Overdue badge in the Tasks list. Tasks remain stored locally on Covey Server
+rather than in iCloud.
+
+Covey also shows one overdue task reminder at a time, with Complete, View, and
+Dismiss actions. Each task is announced at most once per day in a browser, with
+at least 30 minutes between different reminders. Reminders wait while a modal
+is open and can stack with server update notices. Up to six notices remain visible; the newest moves to the front at full size while older notices recede and shrink. Toasts use an icon, and overdue
+reminders name the task's assignees when available.
+Recurring tasks are not yet supported.
+
+## Voice dictation
+
+In the Add event and Add/Edit task dialogs, tap the microphone beside a title or task notes to dictate into that field. When dictating a title, Covey also fills recognizable dates and times into the form and selects household people named in the phrase. For example, “Luca has karate Friday at five” fills the coming Friday, 5 PM, and Luca. Event time ranges can fill both start and end times. Task notes remain plain dictation.
+
+The transcript and filled fields stay editable and are never saved automatically. Check names, dates, and times before saving. An hour from one through seven without AM/PM is interpreted as PM, and Covey labels that assumption. Date and time parsing currently supports English phrases and runs locally in the browser.
+
+Browser dictation appears only when the browser supports speech recognition in a secure context, such as HTTPS or localhost. The Android companion uses the device's speech-recognition prompt, when one is installed. Speech processing is provided by the browser or device and may use an online service; Covey does not upload or store the audio itself.
+
+## Milestones and home status
+
+Settings → Today lets you create dated milestones and feature one countdown on Today. Milestones are stored in `data/milestones.json` on Covey Server, so all household displays share them. The API supports `GET` and `POST /api/milestones`, plus `PUT` and `DELETE /api/milestones/:id`.
+
+Open Settings → Plugins and choose **Set Up** on the Home Assistant card. The card expands to accept a local server address, an access token, and up to three entity IDs (for example, `sensor.living_room_temperature`). **Preview** shows sample statuses on this display, including the Today card and Home page, without a Home Assistant server or saved connection. After connection, the plugin can be turned on or off from that card. While on, a Home Assistant settings tab appears, a compact status card appears on Today, and a Home page appears after Tasks. Plugin activation and the token are stored in `data/home-assistant.json` with owner-only file permissions; the token is never returned to the browser. `GET /api/integrations` lists available plugins; `/api/integrations/home-assistant` configures this first read-only plugin, and `/api/integrations/home-assistant/status` returns its current snapshot. Home controls are not available yet. The plugin surface contract is described in [docs/plugins.md](docs/plugins.md).
 
 ## Privacy and local storage
 

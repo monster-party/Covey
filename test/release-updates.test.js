@@ -21,6 +21,34 @@ test('compares release versions numerically', () => {
   assert.equal(compareVersions('0.14.0', '0.13.9'), 1);
   assert.equal(compareVersions('v1.0.0', '1.0.0'), 0);
   assert.equal(compareVersions('0.12.0', '0.13.0'), -1);
+  assert.equal(compareVersions('0.15.0-beta.2', '0.15.0-beta.1'), 1);
+  assert.equal(compareVersions('0.15.0-beta.1', '0.15.0'), -1);
+  assert.equal(compareVersions('0.15.0', '0.15.0-beta.9'), 1);
+});
+
+test('stable installs ignore betas while beta installs find the newest eligible release', async () => {
+  const releases = [
+    { ...(await releaseResponse({ tag_name: '0.15.0-beta.1', prerelease: true }).json()) },
+    { ...(await releaseResponse({ tag_name: '0.14.1' }).json()) },
+    { ...(await releaseResponse({ tag_name: '0.15.0-beta.2', prerelease: true }).json()) },
+  ];
+  const beta = createReleaseUpdateService({
+    currentVersion: '0.14.1', channel: 'beta',
+    fetchImpl: async (url) => {
+      assert.match(url, /releases\?per_page=30$/);
+      return { ok: true, json: async () => releases };
+    },
+  });
+  assert.equal((await beta.check()).latestVersion, '0.15.0-beta.2');
+  assert.equal((await beta.check()).channel, 'beta');
+  const stable = createReleaseUpdateService({
+    currentVersion: '0.14.1',
+    fetchImpl: async (url) => {
+      assert.match(url, /releases\/latest$/);
+      return releaseResponse({ tag_name: '0.14.1' });
+    },
+  });
+  assert.equal((await stable.check()).updateAvailable, false);
 });
 
 test('reports published GitHub releases and caches checks', async () => {

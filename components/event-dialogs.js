@@ -40,12 +40,17 @@ export function mountEventDialogs(root) {
                             class="mt-1 w-full bg-bg border border-line rounded-lg p-2 text-ink"
                         ></select>
                     </label>
-                    <input
-                        id="title"
-                        class="settings-field col-span-2 min-w-0"
-                        placeholder="Add an event"
-                        maxlength="80"
-                    />
+                    <div class="voice-field col-span-2">
+                        <input
+                            id="title"
+                            class="settings-field min-w-0"
+                            placeholder="Add an event"
+                            maxlength="80"
+                        />
+                        <button id="event-voice" type="button" class="voice-field-button" aria-label="Dictate event title" title="Dictate event title" hidden>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg>
+                        </button>
+                    </div>
                     <label
                         id="timewrap"
                         class="text-xs text-mute"
@@ -139,10 +144,10 @@ export function mountEventDialogs(root) {
                     ><i data-i="x"></i></button>
                 </div>
                 <form id="task-composer-form" class="task-composer-form">
-                    <label>
-                        <span>Task</span>
-                        <input id="task-title" class="settings-field" maxlength="120" autocomplete="off" placeholder="What needs to be done?" required />
-                    </label>
+                    <div class="task-voice-field-block">
+                        <label for="task-title">Task</label>
+                        <span class="voice-field"><input id="task-title" class="settings-field" maxlength="120" autocomplete="off" placeholder="What needs to be done?" required /><button id="task-title-voice" type="button" class="voice-field-button" aria-label="Dictate task title" title="Dictate task title" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg></button></span>
+                    </div>
                     <div class="task-composer-schedule">
                         <div class="task-schedule-actions" aria-label="Optional task schedule">
                             <button id="task-add-time" type="button" class="task-schedule-add"><i data-i="clock" data-s="15"></i><span>Add time</span></button>
@@ -157,10 +162,10 @@ export function mountEventDialogs(root) {
                             <button id="task-clear-time" type="button" class="task-schedule-clear" aria-label="Remove due time"><i data-i="x" data-s="16"></i></button>
                         </div>
                     </div>
-                    <label>
-                        <span>Notes <small>Optional</small></span>
-                        <textarea id="task-notes" maxlength="1000" rows="3" placeholder="Add a little context"></textarea>
-                    </label>
+                    <div class="task-voice-field-block">
+                        <label for="task-notes">Notes <small>Optional</small></label>
+                        <span class="voice-field voice-field-notes"><textarea id="task-notes" maxlength="1000" rows="3" placeholder="Add a little context"></textarea><button id="task-notes-voice" type="button" class="voice-field-button" aria-label="Dictate task notes" title="Dictate task notes" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg></button></span>
+                    </div>
                     <fieldset class="task-assignee-fieldset">
                         <legend>Assign to <small>Optional</small></legend>
                         <div id="task-assignees" class="task-assignee-options" aria-label="People assigned to this task"></div>

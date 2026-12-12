@@ -7,9 +7,9 @@
   <script src="../theme.js"></script>
   <link rel="stylesheet" href="../style.css" />
   <style>
-    html,body { height:auto; min-height:100%; overflow:auto; }
+    html,body { height:100%; overflow:hidden; }
     body { margin:0; background:var(--bg); color:var(--ink); }
-    .lab { --settings-control-height:44px; width:min(1120px,calc(100% - 2rem)); margin:0 auto; padding:2.5rem 0 5rem; }
+    .lab { --settings-control-height:44px; width:min(1120px,calc(100% - 2rem)); height:100%; margin:0 auto; padding:2.5rem 0 5rem; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
     .lab-header,.lab-toolbar,.lab-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
     .lab-header { margin-bottom:1.5rem; }
     .lab-header h1 { margin:.2rem 0; font-size:clamp(2rem,4vw,3rem); font-weight:500; letter-spacing:-.04em; }
@@ -36,11 +36,17 @@
     .lab-pane { padding:1rem; border-radius:.85rem; background:color-mix(in srgb,var(--bg) 68%,var(--card)); }
     .lab-pane p { margin:.25rem 0 0; color:var(--mute); font-size:.82rem; }
     .lab-focus:focus-visible { outline:3px solid var(--focus-ring); outline-offset:2px; }
+    .lab-toast-panel { grid-column:1 / -1; }
+    .lab-toast-stage { position:relative; min-height:11rem; margin-top:1rem; border:1px solid var(--line); border-radius:1.2rem; background:radial-gradient(circle at 20% 20%,var(--ambient-g1),transparent 55%),linear-gradient(120deg,var(--ambient-g2),var(--ambient-g3)); overflow:hidden; }
+    .lab-toast-stage .toast-stack { bottom:1rem; }
+    .lab-toast-stage.is-stacked { min-height:29rem; }
+    .lab-toast-stage .server-update-toast[hidden] { display:none; }
+    .lab-toast-status { margin:.55rem 0 0; color:var(--mute); font-size:.82rem; }
     @media (max-width:720px) { .lab-grid { grid-template-columns:1fr; } .lab-toolbar { position:static; } }
   </style>
 </head>
 <body>
-  <main class="lab">
+  <main class="lab" tabindex="0" aria-label="UI component gallery">
     <header class="lab-header">
       <div><span class="lab-eyebrow">Development only · not included in the server build</span><h1>Covey UI lab</h1><span class="lab-note">Real Covey classes and theme tokens. Hover, focus, click, and resize to inspect states.</span></div>
     </header>
@@ -87,6 +93,36 @@
           <div class="lab-modal"><header><h3>Add event</h3><button class="settings-icon-button" aria-label="Close">×</button></header><p>Choose a title, time, and calendar.</p><footer><button class="settings-button settings-button-secondary">Cancel</button><button class="settings-button settings-button-primary">Add event</button></footer></div>
           <div class="lab-modal"><header><h3>Add task</h3><button class="settings-icon-button" aria-label="Close">×</button></header><p>Task details and optional schedule.</p><footer><button class="settings-button settings-button-secondary">Cancel</button><button class="settings-button settings-button-primary task-create-button">Add task</button></footer></div>
         </div>
+      </section>
+
+      <section class="lab-panel lab-toast-panel" aria-labelledby="toasts-title">
+        <h2 id="toasts-title">Toasts</h2><span class="lab-note">Production toast classes, actions, and responsive layout</span>
+        <div class="lab-row lab-stack" role="group" aria-label="Toast preview" style="display:flex">
+          <button type="button" class="settings-button settings-button-secondary" data-lab-toast="overdue" aria-pressed="true">Overdue task</button>
+          <button type="button" class="settings-button settings-button-secondary" data-lab-toast="release" aria-pressed="false">Update available</button>
+          <button type="button" class="settings-button settings-button-secondary" data-lab-toast="refreshed" aria-pressed="false">Server updated</button>
+          <button type="button" class="settings-button settings-button-secondary" data-lab-toast="stacked" aria-pressed="false">Six stacked</button>
+        </div>
+        <div class="lab-toast-stage">
+          <div class="toast-stack" aria-label="Toast previews">
+          <div class="server-update-toast overdue-task-toast" data-lab-toast-preview="overdue" role="status">
+            <span class="server-update-toast-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></span>
+            <span class="server-update-toast-copy"><strong>Nico and Luca's task is overdue</strong><small>Pack karate bags</small></span>
+            <span class="server-update-toast-actions"><button type="button" data-lab-toast-action="Complete">Complete</button><button type="button" class="overdue-task-view" data-lab-toast-action="View">View</button><button type="button" class="server-update-toast-dismiss" data-lab-toast-action="Dismiss" aria-label="Dismiss overdue task">×</button></span>
+          </div>
+          <div class="server-update-toast" data-lab-toast-preview="release" role="status" hidden>
+            <span class="server-update-toast-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></span>
+            <span class="server-update-toast-copy"><strong>A Covey update is available</strong><small>Review the release notes before updating.</small></span>
+            <span class="server-update-toast-actions"><button type="button" data-lab-toast-action="Review">Review</button><button type="button" class="server-update-toast-dismiss" data-lab-toast-action="Dismiss" aria-label="Dismiss update notification">×</button></span>
+          </div>
+          <div class="server-update-toast" data-lab-toast-preview="refreshed" role="status" hidden>
+            <span class="server-update-toast-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg></span>
+            <span class="server-update-toast-copy"><strong>Covey was updated</strong><small>Tap Refresh to apply the latest version.</small></span>
+            <button type="button" data-lab-toast-action="Refresh">Refresh</button>
+          </div>
+          </div>
+        </div>
+        <p id="lab-toast-status" class="lab-toast-status" aria-live="polite">Use the buttons to inspect each toast.</p>
       </section>
     </div>
   </main>

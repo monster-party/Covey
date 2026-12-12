@@ -1,6 +1,7 @@
 package app.covey.display;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -12,6 +13,7 @@ import android.net.wifi.WifiManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.RecognizerIntent;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -30,6 +32,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.net.InetAddress;
+import java.util.ArrayList;
 import java.util.Locale;
 
 import org.json.JSONObject;
@@ -38,6 +41,7 @@ public final class MainActivity extends Activity {
     private static final String SERVICE_TYPE = "_covey._tcp.";
     private static final String PREFS = "covey_display";
     private static final String SERVER_URL = "server_url";
+    private static final int VOICE_INPUT_REQUEST = 2401;
     private static final int TERRACOTTA = Color.rgb(221, 109, 74);
     private static final int INK = Color.rgb(30, 41, 59);
     private static final int CANVAS = Color.rgb(246, 242, 237);
@@ -57,6 +61,7 @@ public final class MainActivity extends Activity {
     private boolean mainFrameFailed;
     private boolean manualChooserOpen;
     private boolean explicitServerSelection;
+    private boolean voiceInputInProgress;
     private final Runnable reconnect = new Runnable() {
         @Override public void run() {
             if (!pageLoaded && pendingUrl != null && connectionView.getVisibility() == View.VISIBLE) {
@@ -142,6 +147,24 @@ public final class MainActivity extends Activity {
 
     private final class CoveyBridge {
         @JavascriptInterface
+        public void startVoiceInput() {
+            handler.post(() -> {
+                if (voiceInputInProgress || !pageLoaded || !isPendingUrl(webView.getUrl())) return;
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag());
+                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your event or task");
+                try {
+                    voiceInputInProgress = true;
+                    startActivityForResult(intent, VOICE_INPUT_REQUEST);
+                } catch (ActivityNotFoundException error) {
+                    voiceInputInProgress = false;
+                    deliverVoiceInput("", "Speech input is unavailable on this device.");
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void openReleaseUrl(String value) {
             Uri uri = Uri.parse(value == null ? "" : value);
             if (!"https".equals(uri.getScheme()) || !"github.com".equals(uri.getHost()) ||
@@ -180,6 +203,26 @@ public final class MainActivity extends Activity {
             });
             return true;
         }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != VOICE_INPUT_REQUEST) return;
+        voiceInputInProgress = false;
+        if (resultCode == RESULT_OK && data != null) {
+            ArrayList<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (results != null && !results.isEmpty()) {
+                deliverVoiceInput(results.get(0), "");
+                return;
+            }
+        }
+        deliverVoiceInput("", resultCode == RESULT_CANCELED ? "Dictation cancelled." : "No speech captured. Try again.");
+    }
+
+    private void deliverVoiceInput(String transcript, String error) {
+        if (webView == null || webView.getVisibility() != View.VISIBLE) return;
+        String script = "window.CoveyVoiceInput?.receive(" + JSONObject.quote(transcript) + "," + JSONObject.quote(error) + ")";
+        webView.evaluateJavascript(script, null);
     }
 
     private View buildConnectionView() {

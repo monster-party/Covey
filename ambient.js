@@ -103,6 +103,8 @@ export const AMBIENT_THEME_NAMES = [
 ];
 
 export function ambientEventKind(event) {
+    if (event?.kind === "task")
+        return { key: "task", label: "Task", icon: "check" };
     if (event?.kind === "reminder")
         return { key: "reminder", label: "Reminder", icon: "bell" };
     if (event?.kind === "dinner")

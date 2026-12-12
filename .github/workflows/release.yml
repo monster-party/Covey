@@ -97,4 +97,8 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
             release_tag="$(node -p "require('./package.json').version")"
           fi
-          gh release create "$release_tag" --verify-tag --generate-notes --title "Covey ${release_tag#v}" release-assets/*
+          release_flags=()
+          if [[ "$release_tag" == *-* ]]; then
+            release_flags+=(--prerelease)
+          fi
+          gh release create "$release_tag" --verify-tag --generate-notes --title "Covey ${release_tag#v}" "${release_flags[@]}" release-assets/*

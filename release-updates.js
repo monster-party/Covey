@@ -11,26 +11,40 @@ export class ReleaseUpdateError extends Error {
   }
 }
 
-const normalizeVersion = (value) => String(value || '')
-  .trim()
-  .replace(/^v/i, '')
-  .split('-')[0]
-  .split('.')
-  .map((part) => Number.parseInt(part, 10));
+const parseVersion = (value) => {
+  const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/i);
+  return match ? { core: match.slice(1, 4).map(Number), pre: match[4]?.split('.') || [] } : null;
+};
 
 export function compareVersions(left, right) {
-  const a = normalizeVersion(left);
-  const b = normalizeVersion(right);
-  if (!a.length || !b.length || [...a, ...b].some(Number.isNaN)) return 0;
-  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
-    const difference = (a[index] || 0) - (b[index] || 0);
+  const a = parseVersion(left);
+  const b = parseVersion(right);
+  if (!a || !b) return 0;
+  for (let index = 0; index < 3; index += 1) {
+    const difference = a.core[index] - b.core[index];
     if (difference) return Math.sign(difference);
+  }
+  if (!a.pre.length || !b.pre.length) return Number(!a.pre.length) - Number(!b.pre.length);
+  for (let index = 0; index < Math.max(a.pre.length, b.pre.length); index += 1) {
+    if (a.pre[index] === undefined) return -1;
+    if (b.pre[index] === undefined) return 1;
+    const aNumeric = /^\d+$/.test(a.pre[index]);
+    const bNumeric = /^\d+$/.test(b.pre[index]);
+    if (aNumeric && bNumeric) {
+      const difference = Number(a.pre[index]) - Number(b.pre[index]);
+      if (difference) return Math.sign(difference);
+    } else if (aNumeric !== bNumeric) return aNumeric ? -1 : 1;
+    else {
+      const difference = a.pre[index].localeCompare(b.pre[index]);
+      if (difference) return Math.sign(difference);
+    }
   }
   return 0;
 }
 
 export function createReleaseUpdateService({
   currentVersion,
+  channel = 'stable',
   repository = DEFAULT_REPOSITORY,
   updateCommand = '',
   fetchImpl = globalThis.fetch,
@@ -39,12 +53,14 @@ export function createReleaseUpdateService({
   now = () => Date.now(),
   logger = console,
 } = {}) {
+  if (!['stable', 'beta'].includes(channel)) throw new Error('COVEY_UPDATE_CHANNEL must be stable or beta.');
   let cached = null;
   let checkedAt = 0;
   let applying = false;
 
   const publicStatus = (release, error = '') => ({
     currentVersion: currentVersion || null,
+    channel,
     latestVersion: release?.version || currentVersion || null,
     releaseTag: release?.tag || null,
     updateAvailable: !!release && compareVersions(release.version, currentVersion) > 0,
@@ -60,7 +76,8 @@ export function createReleaseUpdateService({
   async function check({ force = false } = {}) {
     if (!force && cached && now() - checkedAt < cacheMs) return publicStatus(cached);
     try {
-      const response = await fetchImpl(`https://api.github.com/repos/${repository}/releases/latest`, {
+      const endpoint = channel === 'beta' ? 'releases?per_page=30' : 'releases/latest';
+      const response = await fetchImpl(`https://api.github.com/repos/${repository}/${endpoint}`, {
         headers: {
           accept: 'application/vnd.github+json',
           'user-agent': `Covey-Server/${currentVersion || 'development'}`,
@@ -69,8 +86,11 @@ export function createReleaseUpdateService({
         signal: AbortSignal.timeout(8_000),
       });
       if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
-      const release = await response.json();
-      if (release.draft || release.prerelease || !release.tag_name) {
+      const releases = channel === 'beta' ? await response.json() : [await response.json()];
+      const release = releases.filter((item) => !item.draft && item.tag_name && parseVersion(item.tag_name) &&
+        (channel === 'beta' || !item.prerelease))
+        .sort((a, b) => compareVersions(b.tag_name, a.tag_name))[0];
+      if (!release) {
         throw new Error('The latest published release is unavailable.');
       }
       cached = {

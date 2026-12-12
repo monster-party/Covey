@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { groupTasks, mergeTaskResponse, selectGlanceTasks } from "../tasks.js";
+import { groupTasks, isTaskOverdue, mergeTaskResponse, overdueTaskMessage, scheduledTaskEvents, selectGlanceTasks, selectOverdueReminder } from "../tasks.js";
 
 const task = (id, values = {}) => ({
     id,
@@ -28,6 +28,48 @@ test("groups open household tasks by urgency and sorts due time before position"
     assert.deepEqual(grouped.upcoming.map(({ id }) => id), ["later"]);
     assert.deepEqual(grouped.anytime.map(({ id }) => id), ["anytime"]);
     assert.deepEqual(grouped.completed.map(({ id }) => id), ["done"]);
+});
+
+test("dated tasks become timed or all-day calendar entries", () => {
+    const scheduled = task("karate", { title: "Pack karate bag", dueDate: "2026-10-12", dueTime: "16:30" });
+    const allDay = task("date-only", { dueDate: "2026-10-12" });
+    assert.deepEqual(scheduledTaskEvents([
+        scheduled,
+        allDay,
+        task("anytime"),
+        task("done", { status: "completed", dueDate: "2026-10-12", dueTime: "17:00" }),
+    ]), [
+        { id: "task:karate", task: scheduled, kind: "task", d: "2026-10-12", tm: "16:30", te: "", t: "Pack karate bag" },
+        { id: "task:date-only", task: allDay, kind: "task", d: "2026-10-12", tm: "", te: "", t: "date-only" },
+    ]);
+});
+
+test("marks past dates and elapsed times overdue without flagging completed tasks", () => {
+    const now = new Date(2026, 11, 12, 14, 30);
+    assert.equal(isTaskOverdue(task("yesterday", { dueDate: "2026-12-11" }), now), true);
+    assert.equal(isTaskOverdue(task("earlier", { dueDate: "2026-12-12", dueTime: "14:00" }), now), true);
+    assert.equal(isTaskOverdue(task("later", { dueDate: "2026-12-12", dueTime: "15:00" }), now), false);
+    assert.equal(isTaskOverdue(task("all-day", { dueDate: "2026-12-12" }), now), false);
+    assert.equal(isTaskOverdue(task("done", { status: "completed", dueDate: "2026-12-11" }), now), false);
+});
+
+test("chooses the oldest unseen overdue task after the reminder gap", () => {
+    const now = new Date(2026, 11, 12, 14, 30);
+    const tasks = [
+        task("newer", { dueDate: "2026-12-12", dueTime: "14:00" }),
+        task("older", { dueDate: "2026-12-11" }),
+        task("done", { dueDate: "2026-12-10", status: "completed" }),
+    ];
+    assert.equal(selectOverdueReminder(tasks, now)?.id, "older");
+    assert.equal(selectOverdueReminder(tasks, now, ["older"])?.id, "newer");
+    assert.equal(selectOverdueReminder(tasks, now, ["older"], now.getTime() - 10 * 60 * 1000), null);
+});
+
+test("names one or multiple assignees in an overdue reminder", () => {
+    const people = [{ id: "n", name: "Nico" }, { id: "l", name: "Luca" }];
+    assert.equal(overdueTaskMessage(task("one", { assigneeIds: ["n"] }), people), "Nico's task is overdue");
+    assert.equal(overdueTaskMessage(task("two", { assigneeIds: ["n", "l"] }), people), "Nico and Luca's task is overdue");
+    assert.equal(overdueTaskMessage(task("none"), people), "A task is overdue");
 });
 
 test("reconciles an optimistic task with the authoritative response", () => {
