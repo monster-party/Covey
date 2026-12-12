@@ -45,6 +45,7 @@ export function compareVersions(left, right) {
 export function createReleaseUpdateService({
   currentVersion,
   channel = 'stable',
+  saveChannel = () => {},
   repository = DEFAULT_REPOSITORY,
   updateCommand = '',
   fetchImpl = globalThis.fetch,
@@ -54,13 +55,14 @@ export function createReleaseUpdateService({
   logger = console,
 } = {}) {
   if (!['stable', 'beta'].includes(channel)) throw new Error('COVEY_UPDATE_CHANNEL must be stable or beta.');
+  let activeChannel = channel;
   let cached = null;
   let checkedAt = 0;
   let applying = false;
 
   const publicStatus = (release, error = '') => ({
     currentVersion: currentVersion || null,
-    channel,
+    channel: activeChannel,
     latestVersion: release?.version || currentVersion || null,
     releaseTag: release?.tag || null,
     updateAvailable: !!release && compareVersions(release.version, currentVersion) > 0,
@@ -76,7 +78,7 @@ export function createReleaseUpdateService({
   async function check({ force = false } = {}) {
     if (!force && cached && now() - checkedAt < cacheMs) return publicStatus(cached);
     try {
-      const endpoint = channel === 'beta' ? 'releases?per_page=30' : 'releases/latest';
+      const endpoint = activeChannel === 'beta' ? 'releases?per_page=30' : 'releases/latest';
       const response = await fetchImpl(`https://api.github.com/repos/${repository}/${endpoint}`, {
         headers: {
           accept: 'application/vnd.github+json',
@@ -86,9 +88,9 @@ export function createReleaseUpdateService({
         signal: AbortSignal.timeout(8_000),
       });
       if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
-      const releases = channel === 'beta' ? await response.json() : [await response.json()];
+      const releases = activeChannel === 'beta' ? await response.json() : [await response.json()];
       const release = releases.filter((item) => !item.draft && item.tag_name && parseVersion(item.tag_name) &&
-        (channel === 'beta' || !item.prerelease))
+        (activeChannel === 'beta' || !item.prerelease))
         .sort((a, b) => compareVersions(b.tag_name, a.tag_name))[0];
       if (!release) {
         throw new Error('The latest published release is unavailable.');
@@ -154,5 +156,16 @@ export function createReleaseUpdateService({
     }
   }
 
-  return { check, apply };
+  function setChannel(nextChannel) {
+    if (!['stable', 'beta'].includes(nextChannel)) throw new ReleaseUpdateError('Choose Stable or Beta.', 400);
+    if (nextChannel !== activeChannel) {
+      saveChannel(nextChannel);
+      activeChannel = nextChannel;
+      cached = null;
+      checkedAt = 0;
+    }
+    return { channel: activeChannel };
+  }
+
+  return { check, apply, setChannel };
 }

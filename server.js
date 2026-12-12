@@ -174,6 +174,21 @@ app.get('/api/updates', async (req, res) => {
   if (!releaseUpdates) return res.status(503).json({ error: 'Software updates are unavailable.' });
   res.json(await releaseUpdates.check({ force: req.query.refresh === '1' }));
 });
+app.post('/api/updates/channel', async (req, res) => {
+  if (!releaseUpdates?.setChannel) return res.status(503).json({ error: 'Update channels are unavailable.' });
+  const origin = req.get('origin');
+  let sameOrigin = true;
+  try { if (origin) sameOrigin = new URL(origin).host === req.get('host'); } catch { sameOrigin = false; }
+  if (!sameOrigin || req.get('x-covey-update-action') !== 'channel') {
+    return res.status(403).json({ error: 'Open Covey to change the update channel.' });
+  }
+  try {
+    releaseUpdates.setChannel(req.body?.channel);
+    res.json(await releaseUpdates.check({ force: true }));
+  } catch (error) {
+    res.status(error instanceof ReleaseUpdateError ? error.status : 500).json({ error: error.message });
+  }
+});
 app.post('/api/updates/apply', async (req, res) => {
   if (!releaseUpdates) return res.status(503).json({ error: 'Software updates are unavailable.' });
   const origin = req.get('origin');
@@ -650,9 +665,19 @@ export async function startCoveyFromEnvironment(env = process.env, runtimeOverri
   const packageVersion = env.COVEY_VERSION || (metadataPath
     ? JSON.parse(fs.readFileSync(metadataPath, 'utf8')).version
     : null);
+  const updateChannelPath = path.join(options.dataDirectory, 'update-channel.json');
+  const savedUpdateChannel = fs.existsSync(updateChannelPath)
+    ? JSON.parse(fs.readFileSync(updateChannelPath, 'utf8')).channel
+    : null;
   const releaseUpdates = runtimeOverrides.releaseUpdates || createReleaseUpdateService({
     currentVersion: packageVersion,
-    channel: env.COVEY_UPDATE_CHANNEL || 'stable',
+    channel: savedUpdateChannel || env.COVEY_UPDATE_CHANNEL || 'stable',
+    saveChannel(nextChannel) {
+      fs.mkdirSync(path.dirname(updateChannelPath), { recursive: true });
+      const temporaryPath = `${updateChannelPath}.${process.pid}.tmp`;
+      fs.writeFileSync(temporaryPath, `${JSON.stringify({ channel: nextChannel })}\n`, { mode: 0o600 });
+      fs.renameSync(temporaryPath, updateChannelPath);
+    },
     repository: env.COVEY_RELEASE_REPOSITORY || 'monster-party/Covey',
     updateCommand: env.COVEY_UPDATE_COMMAND || '',
   });

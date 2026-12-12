@@ -433,12 +433,13 @@ export function mountSettingsDialog(root) {
                         <section class="mt-7" aria-labelledby="server-update-heading">
                             <h3 id="server-update-heading" class="settings-section-title">Software update</h3>
                             <div class="settings-group mt-3">
-                                <div class="settings-setting-row">
+                                <label class="settings-setting-row">
                                     <span class="settings-setting-copy">
-                                        <span class="settings-setting-label">Update channel</span>
-                                        <span id="server-release-channel" class="settings-setting-description">Stable</span>
+                                        <span class="settings-setting-label">Beta releases</span>
+                                        <span id="server-release-channel" class="settings-setting-description">Try new releases before they reach the stable channel.</span>
                                     </span>
-                                </div>
+                                    <input id="server-release-beta" type="checkbox" role="switch" class="settings-toggle-input" />
+                                </label>
                                 <div class="settings-setting-row server-update-summary">
                                     <span class="settings-setting-copy">
                                         <span id="server-release-title" class="settings-setting-label">Checking for updates…</span>

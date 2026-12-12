@@ -147,6 +147,39 @@ test('allows a same-origin UI action to start a managed update', async () => {
   }
 });
 
+test('requires a same-origin UI action to change update channels', async () => {
+  const dataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'covey-channel-auth-'));
+  let channel = 'stable';
+  const runtime = createCoveyRuntime({
+    credentials: { username: 'family@example.com', password: 'app-password' },
+    dataDirectory,
+    assetsDirectory: rootDirectory,
+    releaseUpdates: {
+      check: async () => ({ channel }),
+      setChannel: (next) => { channel = next; },
+    },
+    logger: silentLogger,
+  });
+  try {
+    const address = await runtime.start({ host: '127.0.0.1', port: 0 });
+    const url = `http://127.0.0.1:${address.port}/api/updates/channel`;
+    const request = (origin, action) => fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}), ...(action ? { 'x-covey-update-action': action } : {}) },
+      body: JSON.stringify({ channel: 'beta' }),
+    });
+    assert.equal((await request()).status, 403);
+    assert.equal((await request('https://other.example', 'channel')).status, 403);
+    assert.equal(channel, 'stable');
+    const response = await request(`http://127.0.0.1:${address.port}`, 'channel');
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).channel, 'beta');
+  } finally {
+    await runtime.stop();
+    fs.rmSync(dataDirectory, { recursive: true, force: true });
+  }
+});
+
 test('rejects an asset directory without the Covey web client', () => {
   const dataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'covey-data-'));
   const assetsDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'covey-assets-'));

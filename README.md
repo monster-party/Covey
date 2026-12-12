@@ -225,11 +225,14 @@ The release API is `GET /api/updates`; adding `?refresh=1` bypasses its 15-minut
 cache. `POST /api/updates/apply` requires a same-origin UI request and a managed
 update command. Without a managed command, the UI offers the manual release download.
 By default, servers follow the stable channel and ignore prereleases. To test
-betas on one server, set `COVEY_UPDATE_CHANNEL=beta` in its environment file and
-restart it. The Beta channel sees both beta and stable releases and picks the
-newest version. Settings → Server shows the active channel. Remove that setting
-or set it to `stable` to return to stable updates. A server already on a newer
-beta will wait for a newer stable version; switching channels does not downgrade.
+betas on one server, turn on **Beta releases** in **Settings → Server**. The
+choice is saved in `COVEY_DATA_DIR/update-channel.json` and applies to that
+server for every connected display. The Beta channel sees both beta and stable
+releases and picks the newest version. Turn the switch off to return to stable
+updates. A server already on a newer beta waits for a newer stable version;
+switching channels does not downgrade. For headless setup, set
+`COVEY_UPDATE_CHANNEL=beta` before starting the server; a saved UI choice takes
+precedence afterward.
 
 ## UI component lab
 

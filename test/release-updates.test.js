@@ -51,6 +51,27 @@ test('stable installs ignore betas while beta installs find the newest eligible 
   assert.equal((await stable.check()).updateAvailable, false);
 });
 
+test('switching update channels persists the choice and clears the previous release cache', async () => {
+  const requests = [];
+  const saved = [];
+  const service = createReleaseUpdateService({
+    currentVersion: '0.14.3',
+    saveChannel: (channel) => saved.push(channel),
+    fetchImpl: async (url) => {
+      requests.push(url);
+      return url.endsWith('/latest')
+        ? releaseResponse({ tag_name: '0.14.3' })
+        : { ok: true, json: async () => [await releaseResponse({ tag_name: '0.15.0-beta.1', prerelease: true }).json()] };
+    },
+  });
+  assert.equal((await service.check()).updateAvailable, false);
+  service.setChannel('beta');
+  assert.equal((await service.check()).latestVersion, '0.15.0-beta.1');
+  assert.deepEqual(saved, ['beta']);
+  assert.equal(requests.length, 2);
+  assert.throws(() => service.setChannel('preview'), /Choose Stable or Beta/);
+});
+
 test('reports published GitHub releases and caches checks', async () => {
   let requests = 0;
   const service = createReleaseUpdateService({

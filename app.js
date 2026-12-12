@@ -3527,7 +3527,10 @@
                     check = $("server-release-check");
                 if (!title) return;
                 check.disabled = serverReleaseLoading;
-                $("server-release-channel").textContent = serverReleaseStatus?.channel === "beta" ? "Beta · includes test releases" : "Stable · published releases";
+                $("server-release-beta").checked = serverReleaseStatus?.channel === "beta";
+                $("server-release-channel").textContent = serverReleaseStatus?.channel === "beta"
+                    ? "Beta channel · includes test and stable releases."
+                    : "Try new releases before they reach the stable channel.";
                 check.hidden = !!serverReleaseStatus?.updateAvailable;
                 actions.hidden = !serverReleaseStatus?.updateAvailable;
                 if (serverReleaseLoading && !serverReleaseStatus) {
@@ -4881,6 +4884,22 @@
                 }
             };
             $("server-release-check").onclick = () => loadServerRelease(true);
+            $("server-release-beta").onchange = async (event) => {
+                const toggle = event.currentTarget;
+                toggle.disabled = true;
+                try {
+                    serverReleaseStatus = await api("POST", "/api/updates/channel", {
+                        channel: toggle.checked ? "beta" : "stable",
+                    }, { "X-Covey-Update-Action": "channel" });
+                    renderServerRelease();
+                    await loadServerRelease(true);
+                } catch (error) {
+                    toggle.checked = serverReleaseStatus?.channel === "beta";
+                    $("server-release-status").textContent = error.message;
+                } finally {
+                    toggle.disabled = false;
+                }
+            };
             ["server-release-view", "server-release-download"].forEach((id) => {
                 $(id).onclick = (event) => {
                     if (!window.CoveyNative?.openReleaseUrl) return;
