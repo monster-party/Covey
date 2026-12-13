@@ -22,14 +22,14 @@ export function mountCalendarShell(root) {
                     <div class="calendar-nav-cluster idle-fade">
                         <button
                             id="prev"
-                            class="calendar-icon-button grid place-items-center"
+                            class="ambient-control ambient-control--icon"
                             aria-label="Previous"
                         >
                             <i data-i="chevron-left"></i>
                         </button>
                         <button
                             id="next"
-                            class="calendar-icon-button grid place-items-center"
+                            class="ambient-control ambient-control--icon"
                             aria-label="Next"
                         >
                             <i data-i="chevron-right"></i>
@@ -40,7 +40,7 @@ export function mountCalendarShell(root) {
                         ></h1>
                         <button
                             id="todaybtn"
-                            class="calendar-today-button"
+                            class="ambient-control ambient-control--text"
                         >
                             Today
                         </button>
@@ -48,7 +48,7 @@ export function mountCalendarShell(root) {
                     <div class="calendar-utility-cluster idle-fade">
                         <button
                             id="syncbtn"
-                            class="calendar-sync-button hidden items-center"
+                            class="ambient-control ambient-control--quiet calendar-sync-button hidden items-center"
                             aria-live="polite"
                             title=""
                         >
@@ -61,7 +61,7 @@ export function mountCalendarShell(root) {
                         <div
                             role="group"
                             aria-label="Calendar view"
-                            class="calendar-view-switch"
+                            class="ambient-control ambient-control--group calendar-view-switch"
                         >
                             <button
                                 id="vm"
@@ -171,19 +171,31 @@ export function mountCalendarShell(root) {
           </div>
           </div>
           <div id="surface-controls" class="surface-controls" aria-label="Surface controls">
-            <nav id="page-pagination" class="page-pagination" aria-label="Covey pages">
+            <nav id="page-pagination" class="ambient-control ambient-control--pagination page-pagination" aria-label="Covey pages">
               <button type="button" class="page-pagination-target" data-page="glance" aria-label="Open Today" aria-current="page"><span></span></button>
               <button type="button" class="page-pagination-target" data-page="calendar" aria-label="Open Calendar"><span></span></button>
               <button type="button" class="page-pagination-target" data-page="tasks" aria-label="Open Tasks"><span></span></button>
               <button type="button" class="page-pagination-target" data-page="home" aria-label="Open Home" hidden><span></span></button>
             </nav>
             <div class="surface-actions">
-              <button id="setbtn" type="button" class="surface-companion surface-settings" aria-label="Settings" title="Settings">
+              <button id="setbtn" type="button" class="ambient-control ambient-control--icon surface-settings" aria-label="Settings" title="Settings">
                 <i data-i="settings" data-s="18"></i>
               </button>
-              <button id="addbtn" type="button" class="surface-companion surface-add" aria-label="Add event">
+              <button id="addbtn" type="button" class="ambient-control ambient-control--primary surface-add" aria-label="Add event">
                 <i data-i="plus" data-s="18"></i><span>Add event</span>
               </button>
+            </div>
+          </div>
+          <div id="milestone-celebration" class="milestone-celebration" role="dialog" aria-modal="true" aria-labelledby="milestone-celebration-heading" hidden>
+            <div class="milestone-celebration-confetti" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <div class="milestone-celebration-card">
+              <span class="milestone-celebration-symbol" aria-hidden="true"><i data-i="party-popper" data-s="40"></i></span>
+              <p class="milestone-celebration-kicker">Milestone reached</p>
+              <h2 id="milestone-celebration-heading"></h2>
+              <button id="milestone-celebration-close" type="button" class="ambient-control ambient-control--primary">Continue</button>
             </div>
           </div>
         </div>

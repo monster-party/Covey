@@ -37,8 +37,12 @@
             const taskCompleteSound = new Audio(
                 new URL("./sounds/task-complete.mp3", import.meta.url).href,
             );
+            const milestoneCelebrationSound = new Audio(
+                new URL("./sounds/milestone-celebration.mp3", import.meta.url).href,
+            );
             eventStartChime.preload = "auto";
             taskCompleteSound.preload = "auto";
+            milestoneCelebrationSound.preload = "auto";
             let eventStartChimePrimed = false;
             function playEventStartChime() {
                 eventStartChime.volume = todayEventChimeVolume / 100;
@@ -54,6 +58,12 @@
                 taskCompleteSound.pause();
                 taskCompleteSound.currentTime = 0;
                 taskCompleteSound.play().catch(() => {});
+            }
+            function playMilestoneCelebrationSound() {
+                milestoneCelebrationSound.volume = todayEventChimeVolume / 100;
+                milestoneCelebrationSound.pause();
+                milestoneCelebrationSound.currentTime = 0;
+                milestoneCelebrationSound.play().catch(() => {});
             }
             function primeEventStartChime() {
                 if (eventStartChimePrimed) return;
@@ -84,6 +94,7 @@
             // Inline SVG paths keep the app independent of an icon runtime.
             // Lucide icons (inlined)
             const P = {
+                "party-popper": '<path d="M5.8 11.3 2 22l10.7-3.79"/><path d="M4 3h.01"/><path d="M22 8h.01"/><path d="M15 2h.01"/><path d="M22 20h.01"/><path d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10"/><path d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11-.11.7-.72 1.22-1.43 1.22H17"/><path d="m11 2 .33.82c.34.86-.2 1.82-1.11 1.98-.7.1-1.22.72-1.22 1.43V7"/><path d="M11 13c1.93 1.93 2.83 4.17 2 5s-3.07-.07-5-2-2.83-4.17-2-5 3.07.07 5 2Z"/>',
                 "chevron-left": '<path d="m15 18-6-6 6-6"/>',
                 "chevron-right": '<path d="m9 18 6-6-6-6"/>',
                 "chevron-down": '<path d="m6 9 6 6 6-6"/>',
@@ -332,6 +343,7 @@
                 soundsEnabled = true,
                 todayEventChimeEnabled = true,
                 taskCompleteSoundEnabled = true,
+                milestoneCelebrationSoundEnabled = true,
                 todayEventChimeVolume = 55,
                 todayWeatherEnabled = true,
                 todayWeatherLocation = "",
@@ -372,6 +384,7 @@
                 soundsEnabled = st.soundsEnabled !== false;
                 todayEventChimeEnabled = st.todayEventChimeEnabled !== false;
                 taskCompleteSoundEnabled = st.taskCompleteSoundEnabled !== false;
+                milestoneCelebrationSoundEnabled = st.milestoneCelebrationSoundEnabled !== false;
                 if (Number.isFinite(st.todayEventChimeVolume))
                     todayEventChimeVolume = Math.min(
                         100,
@@ -465,6 +478,11 @@
                 todayWeatherStatus = "idle",
                 todayWeatherMessage = "",
                 todayWeatherLastRequestAt = 0,
+                todayWeatherRequestId = 0,
+                todayWeatherAbortController = null,
+                milestoneCelebrationReturnFocus = null,
+                milestoneCelebrationDismissedForVisit = false,
+                milestoneCelebrationKey = null,
                 weatherLocationMatch = todayWeatherLocation,
                 weatherLocationSuggestions = [],
                 weatherLocationSearchTimer = null,
@@ -538,6 +556,7 @@
                             soundsEnabled,
                             todayEventChimeEnabled,
                             taskCompleteSoundEnabled,
+                            milestoneCelebrationSoundEnabled,
                             todayEventChimeVolume,
                             todayWeatherEnabled,
                             ...(demo ? { todayWeatherLocation } : {}),
@@ -1470,14 +1489,7 @@
                 [...milestones].sort((a, b) => a.date.localeCompare(b.date)).forEach((item) => {
                     const row = el("div", "milestone-settings-row");
                     const copy = el("span", "milestone-settings-copy");
-                    copy.append(el("strong", null, item.title), el("small", null, item.date + (item.featured ? " · Featured" : "")));
-                    const feature = el("button", "settings-button settings-button-secondary", item.featured ? "Featured" : "Feature");
-                    feature.type = "button";
-                    feature.disabled = item.featured;
-                    feature.onclick = async () => {
-                        try { await api("PUT", `/api/milestones/${encodeURIComponent(item.id)}`, { featured: true }); await refreshHouseholdFeatures(); }
-                        catch (error) { $("milestone-status").textContent = error.message; }
-                    };
+                    copy.append(el("strong", null, item.title), el("small", null, item.date));
                     const remove = el("button", "settings-icon-button", "×");
                     remove.type = "button";
                     remove.setAttribute("aria-label", `Remove ${item.title}`);
@@ -1485,10 +1497,20 @@
                         try { await api("DELETE", `/api/milestones/${encodeURIComponent(item.id)}`); await refreshHouseholdFeatures(); }
                         catch (error) { $("milestone-status").textContent = error.message; }
                     };
-                    row.append(copy, feature, remove);
+                    row.append(copy, remove);
                     list.append(row);
                 });
                 if (!milestones.length) list.append(el("p", "settings-setting-description", "No milestones yet."));
+                const milestoneForm = $("milestone-form");
+                const editableMilestone = milestones.length === 1 ? milestones[0] : null;
+                const editId = editableMilestone?.id || "";
+                if (milestoneForm.dataset.milestoneId !== editId) {
+                    milestoneForm.dataset.milestoneId = editId;
+                    $("milestone-title").value = editableMilestone?.title || "";
+                    $("milestone-date").value = editableMilestone?.date || "";
+                }
+                milestoneForm.hidden = milestones.length > 1;
+                $("milestone-submit").textContent = editableMilestone ? "Save milestone" : "Add milestone";
                 const setup = $("home-assistant-setup");
                 const toggle = $("home-assistant-toggle");
                 const previewButton = $("home-assistant-preview");
@@ -1519,8 +1541,10 @@
                 $("sounds-enabled").checked = soundsEnabled;
                 $("today-event-chime").checked = todayEventChimeEnabled;
                 $("task-complete-sound").checked = taskCompleteSoundEnabled;
+                $("milestone-celebration-sound").checked = milestoneCelebrationSoundEnabled;
                 $("today-event-chime").disabled = !soundsEnabled;
                 $("task-complete-sound").disabled = !soundsEnabled;
+                $("milestone-celebration-sound").disabled = !soundsEnabled;
                 $("today-chime-volume").value = todayEventChimeVolume;
                 $("today-chime-volume-value").textContent = `${todayEventChimeVolume}%`;
                 $("today-chime-volume").disabled = !soundsEnabled;
@@ -1528,6 +1552,8 @@
                     !soundsEnabled || !todayEventChimeEnabled;
                 $("task-complete-preview").disabled =
                     !soundsEnabled || !taskCompleteSoundEnabled;
+                $("milestone-celebration-preview").disabled =
+                    !soundsEnabled || !milestoneCelebrationSoundEnabled;
                 $("sound-volume-controls").setAttribute(
                     "aria-disabled",
                     String(!soundsEnabled),
@@ -1799,6 +1825,10 @@
             }
             function setActivePage(page, { userInitiated = false, focus = false } = {}) {
                 if (!COVEY_PAGES.includes(page)) return;
+                if (page !== "glance" && activePage === "glance") {
+                    dismissMilestoneCelebration(false);
+                    milestoneCelebrationDismissedForVisit = false;
+                }
                 activePage = page;
                 const shell = $("covey-pages");
                 const track = $("covey-page-track");
@@ -1911,6 +1941,42 @@
                 )
                     setActivePage("glance");
             }
+            function dismissMilestoneCelebration(markSeen = true) {
+                const overlay = $("milestone-celebration");
+                if (overlay.hidden) return;
+                milestoneCelebrationDismissedForVisit = true;
+                if (markSeen && milestoneCelebrationKey) {
+                    try { localStorage.setItem(milestoneCelebrationKey, "1"); } catch (error) {}
+                }
+                const restoreFocus = overlay.contains(document.activeElement);
+                overlay.hidden = true;
+                if (restoreFocus) {
+                    const target = milestoneCelebrationReturnFocus;
+                    if (target?.isConnected && !target.closest("[inert]"))
+                        target.focus({ preventScroll: true });
+                    else $("setbtn")?.focus({ preventScroll: true });
+                }
+                milestoneCelebrationReturnFocus = null;
+                milestoneCelebrationKey = null;
+            }
+            function maybeShowMilestoneCelebration(date) {
+                const overlay = $("milestone-celebration");
+                if (!overlay.hidden || milestoneCelebrationDismissedForVisit || activePage !== "glance" || !todayOverlayOpen ||
+                    todayOverlayOpen.preview || todayWeatherPanelOpen || todayWeatherTransitioning ||
+                    setOpen || sheet || detailEvent || taskComposerOpen || document.hidden)
+                    return;
+                const milestone = milestones.find((item) => item.date === date);
+                if (!milestone) return;
+                const key = `covey-milestone-seen:v3:${milestone.id}:${date}`;
+                try { if (localStorage.getItem(key)) return; } catch (error) {}
+                milestoneCelebrationKey = key;
+                milestoneCelebrationReturnFocus = document.activeElement;
+                $("milestone-celebration-heading").textContent = milestone.title;
+                overlay.hidden = false;
+                $("milestone-celebration-close").focus({ preventScroll: true });
+                if (soundsEnabled && milestoneCelebrationSoundEnabled)
+                    playMilestoneCelebrationSound();
+            }
             function formatTodayTemperature(value) {
                 if (!Number.isFinite(value)) return "—";
                 const temperature = todayTemperatureUnit === "C" ? (value - 32) * 5 / 9 : value;
@@ -1929,13 +1995,21 @@
                 return "cloud";
             }
             function refreshTodayWeatherIfDue(now = new Date()) {
+                if (todayWeatherStatus === "loading" &&
+                    now.getTime() - todayWeatherLastRequestAt >= 15 * 1000) {
+                    loadTodayWeather({ force: true });
+                    return;
+                }
+                const refreshInterval = todayWeatherStatus === "error"
+                    ? 60 * 1000
+                    : 15 * 60 * 1000;
                 if (
                     !todayOverlayOpen ||
                     !todayWeatherEnabled ||
                     !todayWeatherLocation ||
                     todayWeatherStatus === "loading" ||
                     !todayWeatherLastRequestAt ||
-                    now.getTime() - todayWeatherLastRequestAt < 15 * 60 * 1000
+                    now.getTime() - todayWeatherLastRequestAt < refreshInterval
                 )
                     return;
                 todayWeatherStatus = "idle";
@@ -1963,13 +2037,18 @@
                 return "cloudy";
             }
 
-            async function loadTodayWeather() {
+            async function loadTodayWeather({ force = false } = {}) {
                 if (
                     !todayWeatherEnabled ||
                     !todayWeatherLocation ||
-                    todayWeatherStatus === "loading"
+                    (todayWeatherStatus === "loading" && !force)
                 )
                     return;
+                todayWeatherAbortController?.abort();
+                const controller = new AbortController();
+                todayWeatherAbortController = controller;
+                const requestId = ++todayWeatherRequestId;
+                const timeout = setTimeout(() => controller.abort(), 12 * 1000);
                 const location = todayWeatherLocation;
                 const requestDate = iso(new Date());
                 todayWeatherRequestDate = requestDate;
@@ -1986,6 +2065,7 @@
                     });
                     const geocodeResponse = await fetch(
                         "https://geocoding-api.open-meteo.com/v1/search?" + geocodeQuery,
+                        { signal: controller.signal },
                     );
                     if (!geocodeResponse.ok)
                         throw new Error("Location search is unavailable.");
@@ -2005,13 +2085,14 @@
                     });
                     const response = await fetch(
                         "https://api.open-meteo.com/v1/forecast?" + query,
+                        { signal: controller.signal },
                     );
                     if (!response.ok) throw new Error("Weather service is unavailable.");
                     const forecast = await response.json();
                     if (
                         location !== todayWeatherLocation ||
                         requestDate !== iso(new Date()) ||
-                        todayWeatherRequestDate !== requestDate
+                        requestId !== todayWeatherRequestId
                     )
                         return;
                     todayWeather = {
@@ -2050,12 +2131,18 @@
                 } catch (error) {
                     if (
                         requestDate !== iso(new Date()) ||
-                        todayWeatherRequestDate !== requestDate ||
+                        requestId !== todayWeatherRequestId ||
                         location !== todayWeatherLocation
                     )
                         return;
                     todayWeatherStatus = "error";
-                    todayWeatherMessage = error.message || "Could not load the forecast.";
+                    todayWeatherMessage = controller.signal.aborted
+                        ? "The forecast took too long. Try again."
+                        : error.message || "Could not load the forecast.";
+                } finally {
+                    clearTimeout(timeout);
+                    if (todayWeatherAbortController === controller)
+                        todayWeatherAbortController = null;
                 }
                 renderTodayOverlay(true);
             }
@@ -2075,6 +2162,8 @@
                     (todayWeather && todayWeather.date !== date) ||
                     (todayWeatherRequestDate && todayWeatherRequestDate !== date)
                 ) {
+                    todayWeatherRequestId += 1;
+                    todayWeatherAbortController?.abort();
                     todayWeather = null;
                     todayWeatherRequestDate = "";
                     todayWeatherStatus = "idle";
@@ -2154,7 +2243,10 @@
                     milestones,
                     visibleHomeStatus(),
                 ]);
-                if (!force && signature === todayOverlaySignature) return;
+                if (!force && signature === todayOverlaySignature) {
+                    maybeShowMilestoneCelebration(date);
+                    return;
+                }
                 const focusedId = overlay.contains(document.activeElement)
                     ? document.activeElement.id
                     : "";
@@ -2362,7 +2454,8 @@
                     dayStack.append(card);
                 }
                 const homeStatus = visibleHomeStatus();
-                if (homeStatus.status === "ready" && homeStatus.entities?.length) {
+                const hasHomeCard = homeStatus.status === "ready" && homeStatus.entities?.length;
+                if (hasHomeCard) {
                     const card = el("section", "ambient-feature-card ambient-home-card");
                     card.append(el("span", "ambient-feature-label", homeAssistantPreview ? "Home · Preview" : "Home"));
                     homeStatus.entities.slice(0, 3).forEach((entity) => {
@@ -2372,7 +2465,8 @@
                     });
                     dayStack.append(card);
                 }
-                const relevantTasks = selectGlanceTasks(householdTasks);
+                const taskLimit = featuredMilestone || hasHomeCard ? 2 : 3;
+                const relevantTasks = selectGlanceTasks(householdTasks, date, taskLimit);
                 const openTaskCount = householdTasks.filter((task) => task.status !== "completed").length;
                 if (todayTasksEnabled && relevantTasks.length) {
                     const taskModule = el("button", "ambient-task-module");
@@ -2400,6 +2494,9 @@
                         if (pile) item.append(pile);
                         taskModule.append(item);
                     });
+                    const remainingTaskCount = openTaskCount - relevantTasks.length;
+                    if (remainingTaskCount > 0)
+                        taskModule.append(el("span", "ambient-task-more", `+${remainingTaskCount} more`));
                     taskModule.onclick = () => setActivePage("tasks", { userInitiated: true });
                     dayStack.append(taskModule);
                 }
@@ -2462,10 +2559,10 @@
                                 ? "Add a city or postal code in Today settings."
                                 : "The local forecast will appear shortly."),
                     );
-                    const stateAction = el("button", "ambient-weather-action", weatherState === "error" ? "Try again" : "Open weather settings");
+                    const stateAction = el("button", "ambient-weather-action", ["error", "loading"].includes(weatherState) ? "Try again" : "Open weather settings");
                     stateAction.type = "button";
-                    stateAction.onclick = weatherState === "error"
-                        ? loadTodayWeather
+                    stateAction.onclick = ["error", "loading"].includes(weatherState)
+                        ? () => loadTodayWeather({ force: true })
                         : () => {
                               setTab = "today";
                               openGlobalSettings(stateAction);
@@ -2548,6 +2645,7 @@
                 overlay.append(page);
                 todayOverlaySignature = signature;
                 alignPagePagination();
+                maybeShowMilestoneCelebration(date);
                 if (startedEvent && soundsEnabled && todayEventChimeEnabled)
                     playEventStartChime();
                 if (focusedId) overlay.querySelector("#" + focusedId)?.focus();
@@ -4756,6 +4854,10 @@
             };
             document.addEventListener("keydown", (e) => {
                 if (e.key !== "Escape") return;
+                if (!$('milestone-celebration').hidden) {
+                    dismissMilestoneCelebration();
+                    return;
+                }
                 if (customThemeOpen) {
                     closeCustomThemeEditor();
                 } else if (activePage === "glance" && todayWeatherPanelOpen) {
@@ -4959,6 +5061,11 @@
                 saveSet();
                 renderTodaySettings();
             };
+            $("milestone-celebration-sound").onchange = (event) => {
+                milestoneCelebrationSoundEnabled = event.target.checked;
+                saveSet();
+                renderTodaySettings();
+            };
             $("today-chime-volume").oninput = (event) => {
                 todayEventChimeVolume = Number(event.target.value);
                 $("today-chime-volume-value").textContent = `${todayEventChimeVolume}%`;
@@ -4966,6 +5073,7 @@
             $("today-chime-volume").onchange = () => saveSet();
             $("today-chime-preview").onclick = playEventStartChime;
             $("task-complete-preview").onclick = playTaskCompleteSound;
+            $("milestone-celebration-preview").onclick = playMilestoneCelebrationSound;
             document.querySelectorAll("[data-ambient-preview]").forEach((button) => {
                 button.onclick = () =>
                     openTodayOverlay(button.dataset.ambientPreview, true);
@@ -4978,6 +5086,8 @@
             $("today-weather-enabled").onchange = (event) => {
                 todayWeatherEnabled = event.target.checked;
                 if (todayWeatherStatus === "loading") {
+                    todayWeatherRequestId += 1;
+                    todayWeatherAbortController?.abort();
                     todayWeatherStatus = todayWeather ? "ready" : "idle";
                     todayWeatherRequestDate = todayWeather?.date || "";
                 } else if (todayWeatherEnabled && todayWeatherStatus === "error") {
@@ -5040,6 +5150,8 @@
                     return;
                 }
                 todayWeather = null;
+                todayWeatherRequestId += 1;
+                todayWeatherAbortController?.abort();
                 todayWeatherRequestDate = "";
                 todayWeatherStatus = "idle";
                 todayWeatherMessage = "";
@@ -5165,15 +5277,25 @@
                 if (activePage === "tasks") setTaskComposerOpen(true, $("addbtn"));
                 else openSheet(sel);
             };
+            $("milestone-celebration-close").onclick = dismissMilestoneCelebration;
+            $("milestone-celebration").onclick = (event) => {
+                if (event.target === event.currentTarget) dismissMilestoneCelebration();
+            };
+            $("milestone-celebration").onkeydown = (event) => {
+                if (event.key !== "Tab") return;
+                event.preventDefault();
+                $("milestone-celebration-close").focus();
+            };
             $("milestone-form").onsubmit = async (event) => {
                 event.preventDefault();
                 const title = $("milestone-title").value.trim();
                 const date = $("milestone-date").value;
                 try {
-                    await api("POST", "/api/milestones", { title, date, featured: $("milestone-featured").checked });
-                    $("milestone-title").value = "";
-                    $("milestone-date").value = "";
-                    $("milestone-status").textContent = "Milestone added.";
+                    const existingId = $("milestone-form").dataset.milestoneId;
+                    await api(existingId ? "PUT" : "POST", existingId
+                        ? `/api/milestones/${encodeURIComponent(existingId)}`
+                        : "/api/milestones", { title, date });
+                    $("milestone-status").textContent = existingId ? "Milestone saved." : "Milestone added.";
                     await refreshHouseholdFeatures();
                 } catch (error) { $("milestone-status").textContent = error.message; }
             };

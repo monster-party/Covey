@@ -135,7 +135,7 @@ test("keeps theme controls in settings and exposes settings from Today", () => {
     assert.doesNotMatch(calendar, /id=["']theme["']/);
     assert.match(settings, /id=["']darkmode["']/);
     assert.match(settings, /id=["']autosw["']/);
-    assert.match(calendar, /id=["']setbtn["'][^>]*class=["']surface-companion surface-settings/);
+    assert.match(calendar, /id=["']setbtn["'][^>]*class=["']ambient-control ambient-control--icon surface-settings/);
     assert.doesNotMatch(app, /glance-settings|tasks-settings/);
     assert.match(
         app,
@@ -186,10 +186,14 @@ test("presents Today, Calendar, and Tasks as swipeable sibling pages", () => {
     assert.doesNotMatch(calendar, /id=["']topbar["'][\s\S]*?id=["'](?:addbtn|setbtn)["'][\s\S]*?<\/header>/);
     assert.match(calendar, /id=["']surface-controls["'][\s\S]*?id=["']page-pagination["'][\s\S]*?class=["']surface-actions["'][\s\S]*?id=["']setbtn["'][\s\S]*?id=["']addbtn["']/);
     assert.match(app, /activePage === "tasks"\) setTaskComposerOpen\(true, \$\("addbtn"\)\)/);
-    assert.match(styles, /\.surface-companion,\.page-pagination\s*\{[^}]*backdrop-filter:blur\(24px\)/s);
+    assert.match(styles, /\.ambient-control\s*\{[^}]*backdrop-filter:blur\(24px\)/s);
+    for (const id of ["prev", "next", "todaybtn", "setbtn", "addbtn", "page-pagination"])
+        assert.match(calendar, new RegExp(`id=["']${id}["'][^>]*class=["']ambient-control`));
+    assert.match(calendar, /class=["']ambient-control ambient-control--group calendar-view-switch/);
+    assert.match(styles, /\.ambient-control--primary\s*\{[^}]*background:var\(--ambient-accent\)/s);
     assert.match(styles, /\.surface-controls\[hidden\]\s*\{\s*display:none/);
     assert.match(styles, /\.page-pagination-target\s*\{[^}]*width:44px[^}]*height:44px/s);
-    assert.match(styles, /\.surface-settings\s*\{[^}]*width:48px/s);
+    assert.match(styles, /\.ambient-control--icon\s*\{[^}]*width:48px/s);
     assert.match(styles, /\.surface-actions\s*\{[^}]*grid-column:3[^}]*justify-self:end/s);
     assert.match(styles, /\.surface-add\s*\{[^}]*min-width:7\.75rem/s);
     assert.match(styles, /#sheet,#event-detail,#task-composer\s*\{\s*z-index:80/);

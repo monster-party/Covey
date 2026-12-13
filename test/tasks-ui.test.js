@@ -98,6 +98,7 @@ test("keeps Today quiet at zero tasks and surfaces every open task type by urgen
         task("today-b", { dueDate: "2026-10-12", dueTime: "10:00" }),
     ];
     assert.deepEqual(selectGlanceTasks(many, "2026-10-12").map(({ id }) => id), ["late", "today-a", "today-b"]);
+    assert.deepEqual(selectGlanceTasks(many, "2026-10-12", 2).map(({ id }) => id), ["late", "today-a"]);
     assert.deepEqual(
         selectGlanceTasks([
             task("future", { dueDate: "2026-10-13" }),

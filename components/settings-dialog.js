@@ -262,13 +262,15 @@ export function mountSettingsDialog(root) {
                         <section class="mt-7" aria-labelledby="milestones-heading">
                             <h3 id="milestones-heading" class="settings-section-title">Milestones</h3>
                             <div class="settings-group mt-3">
-                                <div class="settings-group-fields">
-                                    <div id="milestone-list" class="milestone-settings-list"></div>
+                                <div id="milestone-list" class="milestone-settings-list"></div>
+                                <div class="settings-group-fields milestone-form-fields">
                                     <form id="milestone-form" class="milestone-form">
                                         <label class="settings-setting-label">Name<input id="milestone-title" type="text" maxlength="80" required class="settings-field mt-1 w-full" placeholder="Summer vacation" /></label>
                                         <label class="settings-setting-label">Date<input id="milestone-date" type="date" required class="settings-field mt-1 w-full" /></label>
-                                        <label class="milestone-feature-label"><input id="milestone-featured" type="checkbox" checked /> Feature on Today</label>
-                                        <button type="submit" class="settings-button settings-button-primary">Add milestone</button>
+                                        <div class="milestone-form-actions">
+                                            <span class="settings-setting-description">Shown on Today</span>
+                                            <button id="milestone-submit" type="submit" class="settings-button settings-button-primary">Add milestone</button>
+                                        </div>
                                     </form>
                                     <p id="milestone-status" role="status" class="settings-group-message text-xs text-mute empty:hidden"></p>
                                 </div>
@@ -314,6 +316,16 @@ export function mountSettingsDialog(root) {
                                     <span class="settings-actions">
                                         <button id="task-complete-preview" type="button" class="settings-button settings-button-secondary">Play</button>
                                         <input id="task-complete-sound" type="checkbox" role="switch" aria-labelledby="task-complete-sound-label" class="settings-toggle-input" />
+                                    </span>
+                                </div>
+                                <div class="settings-setting-row">
+                                    <span class="settings-setting-copy">
+                                        <span id="milestone-celebration-sound-label" class="settings-setting-label">Milestones reached</span>
+                                        <span class="settings-setting-description">Play a fanfare when a milestone arrives.</span>
+                                    </span>
+                                    <span class="settings-actions">
+                                        <button id="milestone-celebration-preview" type="button" class="settings-button settings-button-secondary">Play</button>
+                                        <input id="milestone-celebration-sound" type="checkbox" role="switch" aria-labelledby="milestone-celebration-sound-label" class="settings-toggle-input" />
                                     </span>
                                 </div>
                             </div>

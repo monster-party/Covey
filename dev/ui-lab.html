@@ -42,6 +42,7 @@
     .lab-toast-stage.is-stacked { min-height:29rem; }
     .lab-toast-stage .server-update-toast[hidden] { display:none; }
     .lab-toast-status { margin:.55rem 0 0; color:var(--mute); font-size:.82rem; }
+    .lab-ambient-stage { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; margin-top:1rem; border-radius:1.2rem; padding:1.25rem; background:radial-gradient(circle at 20% 20%,var(--ambient-g1),transparent 55%),linear-gradient(120deg,var(--ambient-g2),var(--ambient-g3)); }
     @media (max-width:720px) { .lab-grid { grid-template-columns:1fr; } .lab-toolbar { position:static; } }
   </style>
 </head>
@@ -65,6 +66,20 @@
           <div class="lab-row"><button class="settings-button settings-button-secondary">Secondary action</button><a class="settings-button settings-button-secondary" href="#buttons-title">Bordered link</a><button class="settings-button settings-button-secondary" disabled>Disabled</button></div>
           <div class="lab-row"><button class="settings-button settings-button-quiet">Quiet action</button><button class="settings-button settings-button-danger">Delete</button><button class="settings-icon-button" aria-label="Close">×</button></div>
           <div class="lab-row"><button class="task-schedule-add">＋ Add date</button><button class="task-assignee-option">Assign to Luca</button><button class="settings-choice" aria-pressed="true">Selected choice</button></div>
+        </div>
+      </section>
+
+      <section class="lab-panel" aria-labelledby="ambient-controls-title">
+        <h2 id="ambient-controls-title">Ambient controls</h2><span class="lab-note">One control surface for Calendar navigation and page actions</span>
+        <div class="lab-ambient-stage">
+          <button type="button" class="ambient-control ambient-control--icon" aria-label="Previous">‹</button>
+          <button type="button" class="ambient-control ambient-control--icon" aria-label="Next">›</button>
+          <button type="button" class="ambient-control ambient-control--text">Today</button>
+          <button type="button" class="ambient-control ambient-control--icon" aria-label="Settings">⚙</button>
+          <button type="button" class="ambient-control ambient-control--primary">＋ Add event</button>
+          <button type="button" class="ambient-control ambient-control--primary">＋ Add task</button>
+          <div class="ambient-control ambient-control--group calendar-view-switch" role="group" aria-label="Example calendar views"><button type="button" aria-label="Month" aria-pressed="false">▦</button><button type="button" aria-label="Week" aria-pressed="true">▥</button><button type="button" aria-label="List" aria-pressed="false">☷</button></div>
+          <nav class="ambient-control ambient-control--pagination page-pagination" aria-label="Example page navigation"><button type="button" class="page-pagination-target" aria-label="Today page" aria-current="page"><span></span></button><button type="button" class="page-pagination-target" aria-label="Calendar page"><span></span></button><button type="button" class="page-pagination-target" aria-label="Tasks page"><span></span></button></nav>
         </div>
       </section>
 

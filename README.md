@@ -21,7 +21,7 @@ Covey is a minimal, family-focused calendar that brings your iCloud calendars in
 - Optional voice dictation for event titles, task titles, and task notes
 - People profiles that associate family members with one or more calendars
 - Shared server-side weather location for consistent forecasts across displays
-- Household milestones with an optional featured countdown on Today
+- One household milestone, automatically shown as a countdown on Today
 - Optional Home Assistant plugin with a compact Today summary and a dedicated Home page
 - Optional screen wake lock for counter-mounted Android displays
 - Responsive layout for desktop and mobile devices
@@ -238,7 +238,7 @@ precedence afterward.
 
 During UI development, `npm run dev` serves a component gallery at
 `/dev/ui-lab.html`. It uses Covey's production CSS and theme tokens to inspect
-buttons, inputs, selectors, settings rows, panes, modal actions, and toasts in every
+buttons, shared ambient controls, inputs, selectors, settings rows, panes, modal actions, and toasts in every
 built-in palette, in light or dark mode, and at all four Settings text sizes.
 The toast preview includes six layered glass surfaces for checking simultaneous notices. The newest remains full size while older toasts step down in size and emphasis. New notices rise into the stack from below, while reduced-motion preferences disable that entrance animation.
 The lab has its own scrollable page so all examples remain reachable while the toolbar stays in view.
@@ -347,7 +347,8 @@ known task revision. A stale mutation receives `409 Conflict` and the current
 task so one household device cannot silently overwrite another. Tasks can be
 created, assigned, edited, completed, and reopened from the shared Tasks page.
 Today can optionally surface the most urgent incomplete tasks while keeping the
-full list one swipe away. A task with a date appears in the calendar as an
+full list one swipe away. It shows up to three task rows, or two when a milestone
+or Home Assistant card is present, with a count of remaining tasks. A task with a date appears in the calendar as an
 all-day item, or at its scheduled time when one is set, and can become Up Next
 on Today. Its due date and optional time also appear
 beside its assignee in the Today task card. Calendar task entries open the task
@@ -372,7 +373,9 @@ Browser dictation appears only when the browser supports speech recognition in a
 
 ## Milestones and home status
 
-Settings → Today lets you create dated milestones and feature one countdown on Today. Milestones are stored in `data/milestones.json` on Covey Server, so all household displays share them. The API supports `GET` and `POST /api/milestones`, plus `PUT` and `DELETE /api/milestones/:id`.
+Settings → Today lets you add one dated milestone. It is automatically shown as a countdown on Today, and you can edit or remove it in Settings. Milestones are stored in `data/milestones.json` on Covey Server, so all household displays share them. The API supports `GET` and `POST /api/milestones`, plus `PUT` and `DELETE /api/milestones/:id`.
+On the milestone date, Today shows a full-screen celebration with a centered card and a short fanfare. It stays on screen until dismissed, then remains hidden for that milestone on that display. Settings → Sounds can turn off the fanfare independently, and reduced-motion preferences disable the celebration animation.
+If an older data file contains several milestones, Covey keeps the previously featured one and saves the original file as `milestones.json.multiple-backup`.
 
 Open Settings → Plugins and choose **Set Up** on the Home Assistant card. The card expands to accept a local server address, an access token, and up to three entity IDs (for example, `sensor.living_room_temperature`). **Preview** shows sample statuses on this display, including the Today card and Home page, without a Home Assistant server or saved connection. After connection, the plugin can be turned on or off from that card. While on, a Home Assistant settings tab appears, a compact status card appears on Today, and a Home page appears after Tasks. Plugin activation and the token are stored in `data/home-assistant.json` with owner-only file permissions; the token is never returned to the browser. `GET /api/integrations` lists available plugins; `/api/integrations/home-assistant` configures this first read-only plugin, and `/api/integrations/home-assistant/status` returns its current snapshot. Home controls are not available yet. The plugin surface contract is described in [docs/plugins.md](docs/plugins.md).
 
