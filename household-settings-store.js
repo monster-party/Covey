@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { normalizeTodayLeftCount, normalizeTodayWidgets } from './today-widgets.js';
 
 const STORE_VERSION = 1;
 
@@ -13,7 +14,8 @@ function normalizeSettings(settings) {
   if (weatherLocation.length > 100) {
     throw new Error('Weather location must be 100 characters or fewer.');
   }
-  return { weatherLocation };
+  const todayWidgets = normalizeTodayWidgets(settings.todayWidgets);
+  return { weatherLocation, todayWidgets, todayLeftCount: normalizeTodayLeftCount(settings.todayLeftCount, todayWidgets) };
 }
 
 export function saveHouseholdSettings(filePath, settings) {

@@ -221,13 +221,6 @@ export function mountSettingsDialog(root) {
                                     </span>
                                     <input id="today-enabled" type="checkbox" role="switch" aria-labelledby="ambient-mode-label" class="settings-toggle-input" />
                                 </label>
-                                <label class="settings-setting-row">
-                                    <span class="settings-setting-copy">
-                                        <span class="settings-setting-label">Show tasks</span>
-                                        <span class="settings-setting-description">Keep incomplete household tasks visible on Today.</span>
-                                    </span>
-                                    <input id="today-tasks-enabled" type="checkbox" role="switch" class="settings-toggle-input" />
-                                </label>
                                 <label class="settings-setting-row" data-browser-only>
                                     <span class="settings-setting-copy">
                                         <span class="settings-setting-label">Keep screen awake</span>

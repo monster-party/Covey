@@ -16,6 +16,7 @@ Covey is a minimal, family-focused calendar that brings your iCloud calendars in
 - Preferences saved in the browser
 - Minimal interface that fades secondary controls when idle
 - Time-aware Today view with weather, upcoming events, optional task summaries, event-start animation, and household sounds
+- Customizable Today widgets with shared order and visibility across household displays
 - Swipeable Today, Calendar, and Tasks pages with a compact floating page control
 - Local household tasks with assignment, optional due dates and times, editing, completion, and conflict-safe syncing
 - Optional voice dictation for event titles, task titles, and task notes
@@ -372,6 +373,8 @@ The transcript and filled fields stay editable and are never saved automatically
 Browser dictation appears only when the browser supports speech recognition in a secure context, such as HTTPS or localhost. The Android companion uses the device's speech-recognition prompt, when one is installed. Speech processing is provided by the browser or device and may use an online service; Covey does not upload or store the audio itself.
 
 ## Milestones and home status
+
+Use the pencil beside Settings on Today to arrange widgets. Drag cards directly on the screen, or focus a card and use the arrow keys to move it. Drag a card onto the left card to stack two there; the left stack uses an 80/20 height split while the right stack stays even. The surrounding controls are disabled while editing. Add or remove optional widgets in the floating panel, then save the layout. Up Next can be moved but cannot be removed. Plugin widgets become available after their plugin is connected and turned on. The layout is stored in Covey Server's `data/settings.json` and is shared by household displays. A milestone widget appears once a milestone is added.
 
 Settings → Today lets you add one dated milestone. It is automatically shown as a countdown on Today, and you can edit or remove it in Settings. Milestones are stored in `data/milestones.json` on Covey Server, so all household displays share them. The API supports `GET` and `POST /api/milestones`, plus `PUT` and `DELETE /api/milestones/:id`.
 On the milestone date, Today shows a full-screen celebration with a centered card and a short fanfare. It stays on screen until dismissed, then remains hidden for that milestone on that display. Settings → Sounds can turn off the fanfare independently, and reduced-motion preferences disable the celebration animation.

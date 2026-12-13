@@ -278,6 +278,8 @@ app.get('/api/config', (_req, res) => res.json({
   calendars: publicCalendars(),
   people: publicPeople(),
   weatherLocation: householdSettings.weatherLocation,
+  todayWidgets: householdSettings.todayWidgets,
+  todayLeftCount: householdSettings.todayLeftCount,
   milestones: milestones.list(),
   homeAssistant: homeAssistant.publicConfig(),
 }));
@@ -320,6 +322,22 @@ app.put('/api/config/weather', (req, res) => {
       weatherLocation: location,
     });
     res.json({ weatherLocation: householdSettings.weatherLocation });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+app.put('/api/config/today-widgets', (req, res) => {
+  try {
+    if (req.body?.todayWidgets?.includes('home') && !householdSettings.todayWidgets.includes('home') &&
+        !(homeAssistant.publicConfig().configured && homeAssistant.publicConfig().enabled)) {
+      return res.status(400).json({ error: 'Set up and turn on Home Assistant before adding its widget.' });
+    }
+    householdSettings = saveHouseholdSettings(householdSettingsPath, {
+      ...householdSettings,
+      todayWidgets: req.body?.todayWidgets,
+      todayLeftCount: req.body?.todayLeftCount,
+    });
+    res.json({ todayWidgets: householdSettings.todayWidgets, todayLeftCount: householdSettings.todayLeftCount });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }

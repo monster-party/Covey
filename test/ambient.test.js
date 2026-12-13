@@ -168,7 +168,7 @@ test("uses a full-pane push over one persistent Glance background", () => {
     const css = readFileSync(new URL("../style.css", import.meta.url), "utf8");
     assert.match(
         css,
-        /data-ambient-view=["']forecast["']\] \.ambient-glance\s*\{[^}]*translate3d\(-100%,0,0\)/,
+        /data-ambient-view=["']forecast["']\] \.ambient-glance\s*\{[^}]*translate3d\(-100vw,0,0\)/,
     );
     assert.match(
         css,

@@ -178,6 +178,9 @@ export function mountCalendarShell(root) {
               <button type="button" class="page-pagination-target" data-page="home" aria-label="Open Home" hidden><span></span></button>
             </nav>
             <div class="surface-actions">
+              <button id="today-edit-button" type="button" class="ambient-control ambient-control--icon" aria-label="Customize Today" title="Customize Today">
+                <i data-i="pencil" data-s="18"></i>
+              </button>
               <button id="setbtn" type="button" class="ambient-control ambient-control--icon surface-settings" aria-label="Settings" title="Settings">
                 <i data-i="settings" data-s="18"></i>
               </button>
@@ -186,6 +189,19 @@ export function mountCalendarShell(root) {
               </button>
             </div>
           </div>
+          <section id="today-widget-editor" class="today-widget-editor" role="dialog" aria-labelledby="today-widget-editor-title" hidden>
+            <header class="today-widget-editor-header">
+              <div><p>Customize</p><h2 id="today-widget-editor-title">Today widgets</h2></div>
+              <button id="today-widget-editor-close" type="button" class="ambient-control ambient-control--icon" aria-label="Close widget editor"><i data-i="x" data-s="18"></i></button>
+            </header>
+            <p class="today-widget-editor-intro">Drag a card onto the left to stack two there. Add or remove widgets here.</p>
+            <div id="today-widget-editor-list" class="today-widget-editor-list"></div>
+            <div id="today-widget-editor-status" class="today-widget-editor-status" role="status"></div>
+            <footer class="today-widget-editor-actions">
+              <button id="today-widget-editor-cancel" type="button" class="ambient-control">Cancel</button>
+              <button id="today-widget-editor-save" type="button" class="ambient-control ambient-control--primary">Save layout</button>
+            </footer>
+          </section>
           <div id="milestone-celebration" class="milestone-celebration" role="dialog" aria-modal="true" aria-labelledby="milestone-celebration-heading" hidden>
             <div class="milestone-celebration-confetti" aria-hidden="true">
               <span></span><span></span><span></span><span></span><span></span><span></span>

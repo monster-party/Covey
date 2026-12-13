@@ -17,6 +17,7 @@
             import { groupTasks, isTaskOverdue, mergeTaskResponse, overdueTaskMessage, scheduledTaskEvents, selectGlanceTasks, selectOverdueReminder, taskDateKey } from "./tasks.js";
             import { mountVoiceInput } from "./voice-input.js";
             import { parseSpokenSchedule } from "./spoken-schedule.browser.js";
+            import { DEFAULT_TODAY_WIDGETS, TODAY_WIDGETS, moveTodayWidget, normalizeTodayLeftCount, normalizeTodayWidgets } from "./today-widgets.js";
 
             mountCalendarShell(document.getElementById("app-root"));
             mountEventDialogs(document.getElementById("dialogs-root"));
@@ -339,7 +340,15 @@
                 compactWeek = false,
                 keepScreenAwake = false,
                 todayViewEnabled = true,
-                todayTasksEnabled = true,
+                todayWidgets = [...DEFAULT_TODAY_WIDGETS],
+                todayLeftCount = 1,
+                todayWidgetDraft = null,
+                todayWidgetDraftLeftCount = 1,
+                todayWidgetEditorOpen = false,
+                todayWidgetEditExiting = false,
+                todayWidgetEditorCloseTimer = null,
+                todayWidgetDraggingId = null,
+                todayWidgetDragCleanup = null,
                 soundsEnabled = true,
                 todayEventChimeEnabled = true,
                 taskCompleteSoundEnabled = true,
@@ -380,7 +389,6 @@
                 compactWeek = !!st.compactWeek;
                 keepScreenAwake = !!st.keepScreenAwake;
                 todayViewEnabled = st.todayViewEnabled !== false;
-                todayTasksEnabled = st.todayTasksEnabled !== false;
                 soundsEnabled = st.soundsEnabled !== false;
                 todayEventChimeEnabled = st.todayEventChimeEnabled !== false;
                 taskCompleteSoundEnabled = st.taskCompleteSoundEnabled !== false;
@@ -552,7 +560,6 @@
                             compactWeek,
                             keepScreenAwake,
                             todayViewEnabled,
-                            todayTasksEnabled,
                             soundsEnabled,
                             todayEventChimeEnabled,
                             taskCompleteSoundEnabled,
@@ -1537,7 +1544,6 @@
             }
             function renderTodaySettings() {
                 $("today-enabled").checked = todayViewEnabled;
-                $("today-tasks-enabled").checked = todayTasksEnabled;
                 $("sounds-enabled").checked = soundsEnabled;
                 $("today-event-chime").checked = todayEventChimeEnabled;
                 $("task-complete-sound").checked = taskCompleteSoundEnabled;
@@ -1825,6 +1831,7 @@
             }
             function setActivePage(page, { userInitiated = false, focus = false } = {}) {
                 if (!COVEY_PAGES.includes(page)) return;
+                if (page !== "glance" && todayWidgetEditorOpen) closeTodayWidgetEditor();
                 if (page !== "glance" && activePage === "glance") {
                     dismissMilestoneCelebration(false);
                     milestoneCelebrationDismissedForVisit = false;
@@ -1846,6 +1853,7 @@
                 });
                 document.body.classList.toggle("calendar-page-active", page === "calendar");
                 const add = $("addbtn");
+                $("today-edit-button").hidden = page !== "glance" || todayWeatherPanelOpen;
                 add.hidden = page === "glance" || page === "home";
                 add.setAttribute("aria-label", page === "tasks" ? "Add task" : "Add event");
                 add.querySelector("span").textContent = page === "tasks" ? "Add task" : "Add event";
@@ -1864,6 +1872,235 @@
                 if (focus)
                     document.querySelector(`[data-page="${page}"]`)?.focus();
             }
+            const todayWidgetLabels = {
+                "up-next": "Up Next",
+                schedule: "Rest of today",
+                tasks: "Tasks",
+                milestone: "Milestone",
+                home: "Home Assistant",
+            };
+            const pluginWidgetAvailable = {
+                home: () => homeAssistantConfig.configured && homeAssistantConfig.enabled,
+            };
+            function setTodayEditingControls(editing) {
+                for (const id of ["page-pagination", "setbtn", "addbtn", "toast-stack"])
+                    $(id).inert = editing;
+            }
+            function closeTodayWidgetEditor() {
+                if (!todayWidgetEditorOpen) return;
+                todayWidgetDragCleanup?.(true);
+                todayWidgetEditorOpen = false;
+                todayWidgetDraft = null;
+                const panel = $("today-widget-editor");
+                panel.inert = true;
+                panel.classList.add("is-closing");
+                clearTimeout(todayWidgetEditorCloseTimer);
+                todayWidgetEditorCloseTimer = setTimeout(() => {
+                    panel.hidden = true;
+                    panel.classList.remove("is-closing");
+                }, 240);
+                $("covey-pages").classList.remove("is-customizing");
+                setTodayEditingControls(false);
+                $("today-edit-button").setAttribute("aria-expanded", "false");
+                if (activePage === "glance") {
+                    todayWidgetEditExiting = true;
+                    renderTodayOverlay(true);
+                    todayWidgetEditExiting = false;
+                }
+            }
+            function renderTodayWidgetEditor() {
+                const list = $("today-widget-editor-list");
+                list.replaceChildren();
+                const selected = todayWidgetDraft || todayWidgets;
+                const row = (id, active) => {
+                    const item = el("div", "today-widget-editor-row");
+                    item.dataset.widget = id;
+                    item.append(el("span", "today-widget-editor-label", todayWidgetLabels[id]));
+                    if (active) {
+                        if (id === "up-next") {
+                            item.append(el("span", "today-widget-editor-required", "Always on"));
+                            return item;
+                        }
+                        const remove = el("button", "today-widget-editor-row-button");
+                        remove.type = "button";
+                        remove.setAttribute("aria-label", `Remove ${todayWidgetLabels[id]}`);
+                        remove.innerHTML = ic("x", 17);
+                        remove.onclick = () => {
+                            const index = selected.indexOf(id);
+                            selected.splice(index, 1);
+                            if (index < todayWidgetDraftLeftCount && todayWidgetDraftLeftCount > 1)
+                                todayWidgetDraftLeftCount -= 1;
+                            renderTodayWidgetEditor();
+                            renderTodayOverlay(true);
+                        };
+                        item.append(remove);
+                    } else {
+                        const add = el("button", "today-widget-editor-add", "Add");
+                        add.type = "button";
+                        add.setAttribute("aria-label", `Add ${todayWidgetLabels[id]}`);
+                        if (pluginWidgetAvailable[id] && !pluginWidgetAvailable[id]()) {
+                            add.disabled = true;
+                            add.textContent = "Set up first";
+                            add.title = `Connect and turn on ${todayWidgetLabels[id]} in Settings → Plugins`;
+                        }
+                        add.onclick = () => {
+                            selected.push(id);
+                            renderTodayWidgetEditor();
+                            renderTodayOverlay(true);
+                        };
+                        item.append(add);
+                    }
+                    return item;
+                };
+                selected.forEach((id) => list.append(row(id, true)));
+                const available = TODAY_WIDGETS.filter((id) => !selected.includes(id));
+                if (available.length) {
+                    list.append(el("h3", "today-widget-editor-subtitle", "Add widgets"));
+                    available.forEach((id) => list.append(row(id, false)));
+                }
+            }
+            function openTodayWidgetEditor() {
+                if (activePage !== "glance" || todayWeatherPanelOpen) return;
+                todayWidgetEditorOpen = true;
+                clearTimeout(todayWidgetEditorCloseTimer);
+                todayWidgetDraft = [...todayWidgets];
+                todayWidgetDraftLeftCount = todayLeftCount;
+                $("covey-pages").classList.add("is-customizing");
+                setTodayEditingControls(true);
+                $("today-widget-editor-status").textContent = "";
+                const panel = $("today-widget-editor");
+                panel.hidden = false;
+                panel.inert = false;
+                panel.classList.add("is-entering");
+                panel.classList.remove("is-closing");
+                requestAnimationFrame(() => panel.classList.remove("is-entering"));
+                $("today-edit-button").setAttribute("aria-expanded", "true");
+                renderTodayWidgetEditor();
+                renderTodayOverlay(true);
+                $("today-widget-editor-close").focus();
+            }
+            function startTodayWidgetDrag(id, card, event) {
+                if (event.button !== 0 || todayWidgetDraggingId) return;
+                event.preventDefault();
+                event.stopPropagation();
+                const root = $("covey-pages");
+                const rect = card.getBoundingClientRect();
+                const ghost = el("div", "today-widget-drag-ghost");
+                ghost.setAttribute("aria-hidden", "true");
+                const copy = card.firstElementChild.cloneNode(true);
+                copy.removeAttribute("inert");
+                copy.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+                ghost.append(copy);
+                ghost.style.width = `${Math.min(rect.width, 360)}px`;
+                ghost.style.height = `${Math.min(rect.height, 220)}px`;
+                document.body.append(ghost);
+                const originalWidgets = [...todayWidgetDraft];
+                const originalLeftCount = todayWidgetDraftLeftCount;
+                let lastReorder = { x: event.clientX, y: event.clientY };
+                let lastTarget = null;
+                const positionGhost = (x, y) => {
+                    ghost.style.left = `${x - ghost.offsetWidth / 2}px`;
+                    ghost.style.top = `${y - Math.min(ghost.offsetHeight / 2, 65)}px`;
+                };
+                positionGhost(event.clientX, event.clientY);
+                todayWidgetDraggingId = id;
+                card.classList.add("is-drag-source");
+                root.classList.add("is-dragging-widget");
+                root.setPointerCapture(event.pointerId);
+                const move = (pointer) => {
+                    positionGhost(pointer.clientX, pointer.clientY);
+                    if (Math.hypot(pointer.clientX - lastReorder.x, pointer.clientY - lastReorder.y) < 24) return;
+                    const below = document.elementsFromPoint(pointer.clientX, pointer.clientY);
+                    const target = below.find((element) => element.classList?.contains("today-widget-shell") && element.dataset.todayWidget !== id);
+                    if (target) {
+                        const side = target.closest(".ambient-left-stack") || target.parentElement?.classList.contains("ambient-glance-main") ? "left" : "right";
+                        const targetKey = `${side}:${target.dataset.todayWidget}`;
+                        if (targetKey === lastTarget) return;
+                        const moved = moveTodayWidget(todayWidgetDraft, todayWidgetDraftLeftCount, id, target.dataset.todayWidget, side);
+                        if (moved.leftCount === todayWidgetDraftLeftCount && moved.widgets.every((widget, index) => widget === todayWidgetDraft[index])) return;
+                        todayWidgetDraft = moved.widgets;
+                        todayWidgetDraftLeftCount = moved.leftCount;
+                        lastTarget = targetKey;
+                    } else if (below.some((element) => element.classList?.contains("ambient-day-stack")) &&
+                               todayWidgetDraftLeftCount === 2 && todayWidgetDraft.indexOf(id) < 2) {
+                        if (lastTarget === "right:empty") return;
+                        todayWidgetDraft.splice(todayWidgetDraft.indexOf(id), 1);
+                        todayWidgetDraft.splice(1, 0, id);
+                        todayWidgetDraftLeftCount = 1;
+                        lastTarget = "right:empty";
+                    } else {
+                        lastTarget = null;
+                        return;
+                    }
+                    lastReorder = { x: pointer.clientX, y: pointer.clientY };
+                    renderTodayWidgetEditor();
+                    renderTodayOverlay(true);
+                };
+                const cleanup = (cancel = false) => {
+                    root.removeEventListener("pointermove", move, true);
+                    root.removeEventListener("pointerup", finish, true);
+                    root.removeEventListener("pointercancel", cancelDrag, true);
+                    try { root.releasePointerCapture(event.pointerId); } catch (error) {}
+                    root.classList.remove("is-dragging-widget");
+                    ghost.remove();
+                    todayWidgetDraggingId = null;
+                    todayWidgetDragCleanup = null;
+                    if (cancel) {
+                        todayWidgetDraft = originalWidgets;
+                        todayWidgetDraftLeftCount = originalLeftCount;
+                    }
+                    if (todayWidgetEditorOpen) {
+                        renderTodayWidgetEditor();
+                        renderTodayOverlay(true);
+                    }
+                };
+                const finish = (pointer) => { pointer.stopPropagation(); cleanup(); };
+                const cancelDrag = (pointer) => { pointer.stopPropagation(); cleanup(true); };
+                todayWidgetDragCleanup = cleanup;
+                root.addEventListener("pointermove", move, true);
+                root.addEventListener("pointerup", finish, true);
+                root.addEventListener("pointercancel", cancelDrag, true);
+            }
+            function wrapTodayWidget(id, card) {
+                if (!todayWidgetEditorOpen) {
+                    card.dataset.todayWidget = id;
+                    return card;
+                }
+                const shell = el("div", "today-widget-shell");
+                shell.dataset.todayWidget = id;
+                if (todayWidgetDraggingId === id) shell.classList.add("is-drag-source");
+                shell.tabIndex = 0;
+                shell.setAttribute("role", "button");
+                shell.setAttribute("aria-label", `Move ${todayWidgetLabels[id]}. Drag or use arrow keys.`);
+                card.inert = true;
+                card.style.pointerEvents = "none";
+                shell.append(card);
+                shell.onkeydown = (event) => {
+                    if (event.shiftKey && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+                        event.preventDefault();
+                        todayWidgetDraftLeftCount = event.key === "ArrowRight"
+                            ? Math.min(2, todayWidgetDraft.length)
+                            : 1;
+                        renderTodayOverlay(true);
+                        $("today-overlay").querySelector(`[data-today-widget="${id}"]`)?.focus();
+                        return;
+                    }
+                    const offset = event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1
+                        : event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : 0;
+                    if (!offset) return;
+                    event.preventDefault();
+                    const index = todayWidgetDraft.indexOf(id);
+                    const next = Math.max(0, Math.min(todayWidgetDraft.length - 1, index + offset));
+                    if (next === index) return;
+                    todayWidgetDraft.splice(index, 1);
+                    todayWidgetDraft.splice(next, 0, id);
+                    renderTodayWidgetEditor();
+                    renderTodayOverlay(true);
+                    $("today-overlay").querySelector(`[data-today-widget="${id}"]`)?.focus();
+                };
+                shell.onpointerdown = (event) => startTodayWidgetDrag(id, shell, event);
+                return shell;
+            }
             function openTodayOverlay(slot, preview = false, navigate = true) {
                 const date = iso(new Date());
                 todayWeatherPanelOpen = false;
@@ -1880,6 +2117,7 @@
             function navigateAmbientWeather(open) {
                 if (!todayOverlayOpen || todayWeatherTransitioning || open === todayWeatherPanelOpen)
                     return;
+                if (open && todayWidgetEditorOpen) closeTodayWidgetEditor();
                 if (open) hideOverdueTaskToast();
                 const overlay = $("today-overlay");
                 const page = overlay.querySelector(".ambient-page");
@@ -1888,6 +2126,7 @@
                 if (!page || !glance || !forecast) return;
                 todayWeatherTransitioning = true;
                 todayWeatherPanelOpen = open;
+                $("today-edit-button").hidden = open;
                 if (open) {
                     $("surface-controls").hidden = true;
                 }
@@ -1961,7 +2200,7 @@
             }
             function maybeShowMilestoneCelebration(date) {
                 const overlay = $("milestone-celebration");
-                if (!overlay.hidden || milestoneCelebrationDismissedForVisit || activePage !== "glance" || !todayOverlayOpen ||
+                if (!overlay.hidden || milestoneCelebrationDismissedForVisit || todayWidgetEditorOpen || activePage !== "glance" || !todayOverlayOpen ||
                     todayOverlayOpen.preview || todayWeatherPanelOpen || todayWeatherTransitioning ||
                     setOpen || sheet || detailEvent || taskComposerOpen || document.hidden)
                     return;
@@ -2241,6 +2480,8 @@
                     todayWeatherMessage,
                     householdTasks.map((task) => [task.id, task.status, task.revision, task.title, task.dueDate, task.dueTime]),
                     milestones,
+                    todayWidgetEditorOpen ? todayWidgetDraft : todayWidgets,
+                    todayWidgetEditorOpen ? todayWidgetDraftLeftCount : todayLeftCount,
                     visibleHomeStatus(),
                 ]);
                 if (!force && signature === todayOverlaySignature) {
@@ -2265,8 +2506,11 @@
                     }
                 };
                 const page = el("main", "ambient-page");
+                if (todayWidgetEditorOpen) page.classList.add("is-customizing");
+                else if (todayWidgetEditExiting) page.classList.add("is-edit-exiting");
                 const layerState = ambientLayerState(todayWeatherPanelOpen);
                 $("surface-controls").hidden = todayWeatherPanelOpen;
+                $("today-edit-button").hidden = todayWeatherPanelOpen;
                 page.dataset.ambientView = layerState.view;
                 page.dataset.ambientTheme = pal.startsWith("custom:")
                     ? "custom"
@@ -2284,6 +2528,7 @@
                 content.inert = layerState.briefingHidden;
                 content.setAttribute("aria-hidden", String(layerState.briefingHidden));
                 const header = el("header", "ambient-glance-header");
+                header.inert = todayWidgetEditorOpen;
                 const dateTime = el("div");
                 dateTime.append(
                     el("p", "ambient-date", now.toLocaleDateString(undefined, {
@@ -2439,7 +2684,7 @@
                         rail.append(el("p", "ambient-more", `+${scheduleEvents.length - 4} more on the calendar`));
                 }
                 const dayStack = el("div", "ambient-day-stack");
-                dayStack.append(rail);
+                const widgetNodes = new Map([["up-next", focusPanel], ["schedule", rail]]);
                 const featuredMilestone = milestones.find((item) => item.featured && item.date >= date);
                 if (featuredMilestone) {
                     const daysAway = Math.round((Date.parse(featuredMilestone.date + "T12:00:00Z") - Date.parse(date + "T12:00:00Z")) / 86400000);
@@ -2451,7 +2696,7 @@
                     );
                     card.append(heading);
                     card.append(el("strong", "ambient-feature-value", daysAway === 0 ? "Today!" : `${daysAway} ${daysAway === 1 ? "day" : "days"}`));
-                    dayStack.append(card);
+                    widgetNodes.set("milestone", card);
                 }
                 const homeStatus = visibleHomeStatus();
                 const hasHomeCard = homeStatus.status === "ready" && homeStatus.entities?.length;
@@ -2463,12 +2708,12 @@
                         row.append(el("span", null, entity.name), el("strong", null, `${entity.state}${entity.unit ? ` ${entity.unit}` : ""}`));
                         card.append(row);
                     });
-                    dayStack.append(card);
+                    widgetNodes.set("home", card);
                 }
                 const taskLimit = featuredMilestone || hasHomeCard ? 2 : 3;
                 const relevantTasks = selectGlanceTasks(householdTasks, date, taskLimit);
                 const openTaskCount = householdTasks.filter((task) => task.status !== "completed").length;
-                if (todayTasksEnabled && relevantTasks.length) {
+                if (relevantTasks.length || todayWidgetEditorOpen) {
                     const taskModule = el("button", "ambient-task-module");
                     taskModule.type = "button";
                     taskModule.setAttribute("aria-label", `Open Tasks, ${openTaskCount} remaining`);
@@ -2494,14 +2739,33 @@
                         if (pile) item.append(pile);
                         taskModule.append(item);
                     });
+                    if (!relevantTasks.length)
+                        taskModule.append(el("span", "ambient-task-more", "No open tasks"));
                     const remainingTaskCount = openTaskCount - relevantTasks.length;
                     if (remainingTaskCount > 0)
                         taskModule.append(el("span", "ambient-task-more", `+${remainingTaskCount} more`));
                     taskModule.onclick = () => setActivePage("tasks", { userInitiated: true });
-                    dayStack.append(taskModule);
+                    widgetNodes.set("tasks", taskModule);
                 }
-                glanceMain.append(focusPanel, dayStack);
+                const visibleWidgets = (todayWidgetEditorOpen ? todayWidgetDraft : todayWidgets)
+                    .filter((id) => widgetNodes.has(id));
+                const leftCount = Math.min(todayWidgetEditorOpen ? todayWidgetDraftLeftCount : todayLeftCount, visibleWidgets.length);
+                const leftWidgets = visibleWidgets.slice(0, leftCount);
+                const rightWidgets = visibleWidgets.slice(leftCount);
+                dayStack.style.setProperty("--today-right-count", String(Math.max(1, rightWidgets.length)));
+                rightWidgets.forEach((id) => dayStack.append(wrapTodayWidget(id, widgetNodes.get(id))));
+                if (!dayStack.childElementCount && !todayWidgetEditorOpen) glanceMain.classList.add("is-single-widget");
+                if (leftWidgets.length === 2) {
+                    glanceMain.classList.add("has-left-stack");
+                    const leftStack = el("div", "ambient-left-stack");
+                    leftWidgets.forEach((id) => leftStack.append(wrapTodayWidget(id, widgetNodes.get(id))));
+                    glanceMain.append(leftStack, dayStack);
+                } else {
+                    const id = leftWidgets[0] || "up-next";
+                    glanceMain.append(wrapTodayWidget(id, widgetNodes.get(id) || focusPanel), dayStack);
+                }
                 const footer = el("footer", "ambient-glance-footer");
+                footer.inert = todayWidgetEditorOpen;
                 const sync = el("span");
                 sync.innerHTML = ic("check", 17);
                 sync.append(document.createTextNode(
@@ -4854,6 +5118,11 @@
             };
             document.addEventListener("keydown", (e) => {
                 if (e.key !== "Escape") return;
+                if (todayWidgetEditorOpen) {
+                    closeTodayWidgetEditor();
+                    $("today-edit-button").focus();
+                    return;
+                }
                 if (!$('milestone-celebration').hidden) {
                     dismissMilestoneCelebration();
                     return;
@@ -5041,11 +5310,6 @@
                 renderTodaySettings();
                 if (todayViewEnabled) checkTodayView();
             };
-            $("today-tasks-enabled").onchange = (event) => {
-                todayTasksEnabled = event.target.checked;
-                saveSet();
-                renderTodayOverlay(true);
-            };
             $("sounds-enabled").onchange = (event) => {
                 soundsEnabled = event.target.checked;
                 saveSet();
@@ -5209,6 +5473,7 @@
             pageViewport.addEventListener("pointerdown", (event) => {
                 if (
                     !event.isPrimary ||
+                    todayWidgetEditorOpen ||
                     setOpen ||
                     sheet ||
                     detailEvent ||
@@ -5226,6 +5491,7 @@
                 };
             });
             pageViewport.addEventListener("pointermove", (event) => {
+                if (todayWidgetEditorOpen) return;
                 if (!pageGesture || pageGesture.id !== event.pointerId) return;
                 let dx = event.clientX - pageGesture.x;
                 const dy = event.clientY - pageGesture.y;
@@ -5277,6 +5543,33 @@
                 if (activePage === "tasks") setTaskComposerOpen(true, $("addbtn"));
                 else openSheet(sel);
             };
+            $("today-edit-button").onclick = () => {
+                if (todayWidgetEditorOpen) closeTodayWidgetEditor();
+                else openTodayWidgetEditor();
+            };
+            $("today-widget-editor-close").onclick = closeTodayWidgetEditor;
+            $("today-widget-editor-cancel").onclick = () => {
+                closeTodayWidgetEditor();
+                $("today-edit-button").focus();
+            };
+            $("today-widget-editor-save").onclick = async () => {
+                const save = $("today-widget-editor-save");
+                save.disabled = true;
+                try {
+                    const next = normalizeTodayWidgets(todayWidgetDraft);
+                    const nextLeftCount = normalizeTodayLeftCount(todayWidgetDraftLeftCount, next);
+                    const result = demo ? { todayWidgets: next, todayLeftCount: nextLeftCount } : await api("PUT", "/api/config/today-widgets", { todayWidgets: next, todayLeftCount: nextLeftCount });
+                    todayWidgets = normalizeTodayWidgets(result.todayWidgets);
+                    todayLeftCount = normalizeTodayLeftCount(result.todayLeftCount, todayWidgets);
+                    closeTodayWidgetEditor();
+                    $("today-edit-button").focus();
+                } catch (error) {
+                    $("today-widget-editor-status").textContent = /HTTP 404/.test(error.message)
+                        ? "Restart Covey Server to save Today layouts."
+                        : error.message;
+                } finally { save.disabled = false; }
+            };
+            $("today-widget-editor").addEventListener("pointerdown", (event) => event.stopPropagation());
             $("milestone-celebration-close").onclick = dismissMilestoneCelebration;
             $("milestone-celebration").onclick = (event) => {
                 if (event.target === event.currentTarget) dismissMilestoneCelebration();
@@ -5430,6 +5723,8 @@
                         calendarConfigs = c.calendars || [];
                         people = c.people || [];
                         milestones = c.milestones || [];
+                        try { todayWidgets = normalizeTodayWidgets(c.todayWidgets); } catch (error) { todayWidgets = [...DEFAULT_TODAY_WIDGETS]; }
+                        try { todayLeftCount = normalizeTodayLeftCount(c.todayLeftCount, todayWidgets); } catch (error) { todayLeftCount = 1; }
                         homeAssistantConfig = c.homeAssistant || homeAssistantConfig;
                         syncHomePageAvailability();
                         renderHomePage();

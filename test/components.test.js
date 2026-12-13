@@ -183,7 +183,7 @@ test("presents Today, Calendar, and Tasks as swipeable sibling pages", () => {
     assert.match(app, /footerCenter[\s\S]*?controls\.offsetHeight \/ 2/);
     assert.doesNotMatch(app, /alignPagePagination\(\)[\s\S]{0,200}activePage !== "glance"/);
     assert.doesNotMatch(calendar, /id=["']page-actions["']/);
-    assert.doesNotMatch(calendar, /id=["']topbar["'][\s\S]*?id=["'](?:addbtn|setbtn)["'][\s\S]*?<\/header>/);
+    assert.doesNotMatch(calendar.match(/id=["']topbar["'][\s\S]*?<\/header>/)?.[0] || "", /id=["'](?:addbtn|setbtn)["']/);
     assert.match(calendar, /id=["']surface-controls["'][\s\S]*?id=["']page-pagination["'][\s\S]*?class=["']surface-actions["'][\s\S]*?id=["']setbtn["'][\s\S]*?id=["']addbtn["']/);
     assert.match(app, /activePage === "tasks"\) setTaskComposerOpen\(true, \$\("addbtn"\)\)/);
     assert.match(styles, /\.ambient-control\s*\{[^}]*backdrop-filter:blur\(24px\)/s);
@@ -283,15 +283,13 @@ test("keeps optional task scheduling behind explicit actions", () => {
     assert.match(styles, /\.task-composer-form[^}]*margin:-\.2rem[^}]*padding:\.2rem[^}]*overflow-y:auto/);
 });
 
-test("lets households control task visibility on Today", () => {
+test("uses the Today widget editor to control task visibility", () => {
     const settings = read("components/settings-dialog.js");
     const app = read("app.js");
 
-    assert.match(settings, /id="today-tasks-enabled"[^>]*role="switch"/);
-    assert.match(settings, /Show tasks/);
-    assert.match(app, /todayTasksEnabled = st\.todayTasksEnabled !== false/);
-    assert.match(app, /todayTasksEnabled && relevantTasks\.length/);
-    assert.match(app, /today-tasks-enabled["']\)\.onchange[\s\S]*?renderTodayOverlay\(true\)/);
+    assert.doesNotMatch(settings, /id="today-tasks-enabled"/);
+    assert.match(app, /if \(relevantTasks\.length \|\| todayWidgetEditorOpen\)/);
+    assert.match(app, /todayWidgetDraft = \[\.\.\.todayWidgets\]/);
 });
 
 test("keeps Return to Today focused on its preference switch", () => {
